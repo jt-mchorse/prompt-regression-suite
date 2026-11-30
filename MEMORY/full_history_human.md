@@ -2816,3 +2816,21 @@ already did. Marks that separate two numbers are left out on purpose:
 spaces, dashes for ranges, `/`, `:`, primes, list commas. A test tries every
 punctuation and space character between two digits and pins exactly which
 ones no longer read as a number. PR #320.
+
+## 2026-11-30 — A range reads the same end whichever dash is typed (#321)
+
+The number pattern refuses to start a number straight after an ASCII
+hyphen, so `14-5 days` reads 14. Only the ASCII hyphen was on that list.
+The same range typed with an en dash, an em dash, a non-breaking hyphen or
+any of the other Unicode dashes read 5 instead. All 25 other dashes in the
+Unicode "dash punctuation" category behaved alike. They are now on the
+list too, so a range reads its first value with any dash, and `W‑2` typed
+with a non-breaking hyphen no longer reads as 2. Two readings changed that
+a reviewer should know about. A number glued to an en dash after a space
+used to read as the bare number with the sign lost; it is now `missing`,
+not negative, because deciding that an en dash is a minus sign is a
+separate call. A number glued to an em dash with no space (`window—14
+days`) used to read 14 and is now `missing`, as `window-14` already was.
+A dash followed by a space changes nothing. What a range should read as
+is still open, and the true minus sign (U+2212) is not a dash and was left
+alone. PR #322.
