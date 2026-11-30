@@ -85,7 +85,7 @@ CONTROLS = [
     ("Total $1,234.56 due.", 1234.56, 1234.56),
     ("Refunds take 3.5 days.", 3.5, 3.5),
     ("Pick 3 5 or 7.", 3.0, 3),  # an ASCII space can separate a list
-    (f"Allow 14{EN_DASH}21 days.", 21.0, 21),  # a range is two numbers
+    (f"Allow 14{EN_DASH}21 days.", 14.0, 14),  # a range reads as with `-` (#321)
     ("Ship 10/30 in 2 days.", 2.0, 2),
     ("Open 9:30 to 5 days.", 5.0, 5),
     (f"He is 5{PRIME}10 tall.", 5.0, 5),  # feet and inches, two quantities

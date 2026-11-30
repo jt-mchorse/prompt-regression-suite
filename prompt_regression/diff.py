@@ -431,13 +431,33 @@ class SlotDelta:
 # `missing`, as for `14,5`; reading `1 000` as 1000 would be the same locale
 # decision. What reads as TWO numbers stays out and still reads the nearer
 # one: ASCII space (`3 5` can be a list) and every other space that is not a
-# digit-group mark, dashes (`14–21` is a range), quotation marks, `/`
+# digit-group mark, quotation marks, `/`
 # (`1/2`, `10/30`), `:` (`14:30`), primes (`5′10″`, feet and inches), `;`,
 # the Arabic, ideographic and katakana list commas (`،` `、` `・`), and the
 # Greek question mark U+0387 even though NFC folds it to U+00B7. `.` is not
 # here because the grammar reads it and the first lookbehind already refuses
 # a start after it. tests/test_slot_number_separators.py scans every Pd, Po,
 # Zs, Pi and Pf codepoint and pins the set that is left.
+#
+# A dash before a digit is refused as a START whichever dash it is (#321). Only
+# `-` was in the first lookbehind, so a range read a different end by the dash
+# typed: `14-5 days` -> 14, but `14–5 days` (en dash) -> 5, and so for the
+# other 24 dashes. `_DASH` is every Unicode Pd codepoint but `-`, enumerated
+# from `unicodedata` (Unicode 16; tests/test_slot_number_dashes.py scans the
+# category and fails on one that is missing). A range now reads its first
+# value with any of them. None of them is a SIGN: only `-` is consumed by
+# `-?`, so a number straight after another dash does not start at all
+# (`–5` after a space read 5, sign lost, and is now `missing`), the same
+# as `window-14` and `--5`. A dash followed by a space is untouched. What a
+# range SHOULD read as is not decided here, nor is U+2212 MINUS SIGN (Sm).
+_DASH = (
+    "\u058a\u05be\u1400\u1806"  # Armenian hyphen, maqaf, Canadian syllabics, Mongolian
+    "\u2010\u2011\u2012\u2013\u2014\u2015"  # hyphen, non-breaking, figure, en, em, bar
+    "\u2e17\u2e1a\u2e3a\u2e3b\u2e40\u2e5d"  # oblique and double hyphens, 2- and 3-em
+    "\u301c\u3030\u30a0"  # wave dash, wavy dash, katakana-hiragana double hyphen
+    "\ufe31\ufe32\ufe58\ufe63\uff0d"  # vertical em and en, small em, small and fullwidth `-`
+    "\U00010d6e\U00010ead"  # Garay hyphen (Unicode 16), Yezidi hyphenation mark
+)
 _NUM_SEP = (
     ","  # decimal comma (#317), and the group mark the grammar reads as `,ddd`
     "\uff0c\ufe50\ufe10"  # fullwidth, small and vertical comma: NFKC `,`
@@ -449,7 +469,7 @@ _NUM_SEP = (
     "\u2009\u2007"  # thin space (SI group mark) and figure space (made for digits)
 )
 _NUMBER_RE = re.compile(
-    rf"(?<![\w.-])(?<!\d[{_NUM_SEP}])-?"
+    rf"(?<![\w.{_DASH}-])(?<!\d[{_NUM_SEP}])-?"
     r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
     rf"(?!\w|\.\d|[{_NUM_SEP}]\d)"
 )
