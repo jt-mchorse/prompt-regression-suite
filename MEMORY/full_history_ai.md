@@ -3266,3 +3266,24 @@ context_for_next_session:
   - "PARSING_1_NNBSP_000_AS_1000_IS_THE_SAME_LOCALE_DECISION_317_DECLINED"
 followups: []
 ---
+
+---
+session: 2026-11-30T08:18Z
+issue: 321
+branch: session/2026-11-30-0818-issue-321
+focus: NUMBER_RE_START_LOOKBEHIND_KNEW_ONLY_ASCII_HYPHEN_SO_A_RANGE_14_DASH_5_READ_14_WITH_HYPHEN_AND_5_WITH_ANY_OTHER_PD_DASH_ALL_PD_DASHES_NOW_REFUSE_A_START
+phase: shipped
+delta:
+  files_changed: 3
+  tests_added: 118
+  suite: "1821 passed on 3.12 and on 3.11 (Unicode 14.0); ruff, format, mypy clean (fresh venvs, pip install -e .[dev])"
+decisions_made: []
+measured: "main 122664a, integer slot 'days', 25 non-ASCII Pd codepoints (Unicode 15.0), all rows identical: 14<d>5 -> 5 (hyphen 14), 'Allow 14<d>21 days.' -> 21 (hyphen 14), window<d>14 -> 14 (hyphen missing), <d><d>5 -> 5 (hyphen missing), ' <d>5' -> 5 (hyphen -5). After: 14, 14, missing, missing, missing; spaced dash and 14<d>day unchanged at 14; -5, -2.5, 14-day, W-2 unchanged. U+2212 minus (Sm) still 14<m>5 -> 5. Revert probe (diff.py, pycache cleared): 80 of 118 red plus the updated en-dash control in test_slot_number_separators; green = 26 spaced-dash rows, 10 ASCII rows, the Pd list scan, the minus-sign row."
+context_for_next_session:
+  - "_DASH_IN_diff_py_IS_EVERY_PD_CODEPOINT_BUT_ASCII_HYPHEN_AS_OF_UNICODE_16_26_MEMBERS_test_slot_number_dashes_scans_unicodedata_and_fails_when_the_interpreter_knows_a_Pd_the_list_lacks"
+  - "A_NON_ASCII_DASH_IS_NOT_A_SIGN_space_en_dash_5_was_5_and_is_now_missing_not_minus_5_reading_it_as_negative_is_an_open_call"
+  - "AN_EM_DASH_GLUED_TO_A_NUMBER_window_EMDASH_14_was_14_and_is_now_missing_same_as_window_hyphen_14_a_dash_followed_by_a_space_is_unaffected"
+  - "WHAT_A_RANGE_SHOULD_READ_AS_first_value_missing_or_nearest_the_hint_IS_STILL_UNDECIDED_all_dashes_now_read_the_first_value_like_hyphen"
+  - "DASH_LIKE_MARKS_OUTSIDE_PD_U2212_U00AD_U2043_U207B_U208B_STILL_READ_THE_SECOND_NUMBER_not_in_scope"
+followups: []
+---
