@@ -450,6 +450,24 @@ class SlotDelta:
 # (`–5` after a space read 5, sign lost, and is now `missing`), the same
 # as `window-14` and `--5`. A dash followed by a space is untouched. What a
 # range SHOULD read as is not decided here, nor is U+2212 MINUS SIGN (Sm).
+#
+# An exponent is not the value (#324). `1e-05` and `1e3` already read
+# `missing`: the mantissa is glued to `e`, and the digits after it follow a
+# word character or a `-`. But `+` and `^` are in neither start guard, so the
+# signed-positive form Python's `repr` and `%e` print read its exponent, status
+# `ok`: `1e+16 days` -> 16, `2.50e+06 days` -> 6, and likewise `2^10 days`
+# -> 10, `10^-3 days` -> -3. A start is now refused after `<digit>e<sign>` and
+# after `<digit>^` with or without a sign, where a sign is `_EXP_SIGN`: `+`,
+# its fullwidth form, and U+2212 (`1e−05` read 5; ASCII `-` was already
+# refused). Refusing the exponent alone would hand the slot the BASE instead
+# (`2^10 days` -> 2), so the end guard refuses a number before `^<exponent>`
+# and a mantissa before `×10^` / `*10^`: `6.02×10^23 days` is `missing`, not
+# 23 and not 6.02. Only a digit before the `e` or the `^` triggers any of it:
+# `+14 days` still reads 14, as do `e+3`, `1e +3`, `x^2 days` -> 2 and
+# `^10 days` -> 10, whose `^` follows a letter or a space. Reading `1e+3` as
+# 1000 is a separate decision and is not made here; `2**10`, `10^{23}` and
+# superscript exponents are untouched.
+_EXP_SIGN = "+\uff0b\u2212"  # plus, fullwidth plus, minus sign
 _DASH = (
     "\u058a\u05be\u1400\u1806"  # Armenian hyphen, maqaf, Canadian syllabics, Mongolian
     "\u2010\u2011\u2012\u2013\u2014\u2015"  # hyphen, non-breaking, figure, en, em, bar
@@ -469,9 +487,10 @@ _NUM_SEP = (
     "\u2009\u2007"  # thin space (SI group mark) and figure space (made for digits)
 )
 _NUMBER_RE = re.compile(
-    rf"(?<![\w.{_DASH}-])(?<!\d[{_NUM_SEP}])-?"
+    rf"(?<![\w.{_DASH}-])(?<!\d[{_NUM_SEP}])"
+    rf"(?<!\d[eE][{_EXP_SIGN}])(?<!\d\^)(?<!\d\^[{_EXP_SIGN}])-?"
     r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
-    rf"(?!\w|\.\d|[{_NUM_SEP}]\d)"
+    rf"(?!\w|\.\d|[{_NUM_SEP}]\d|\^[{_EXP_SIGN}-]?\.?\d|\s?[\u00d7*\u22c5\u2219]\s?10\^)"
 )
 _INTEGER_RE = _NUMBER_RE
 # A single-quoted span opens after a non-word character and closes before one
