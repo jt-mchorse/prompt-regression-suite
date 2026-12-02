@@ -2834,3 +2834,24 @@ days`) used to read 14 and is now `missing`, as `window-14` already was.
 A dash followed by a space changes nothing. What a range should read as
 is still open, and the true minus sign (U+2212) is not a dash and was left
 alone. PR #322.
+
+## 2026-12-02 — An exponent no longer passes as the slot's value (#324)
+
+A number written in scientific notation with a plus sign, or as a caret
+power, was read as its exponent. `1e+16 days` gave 16, `2.50e+06 days`
+gave 6, `2^10 days` gave 10 and `10^-3 days` gave -3, all with status
+`ok`. The form with a minus sign (`1e-05`) and the unsigned form (`1e3`)
+were already `missing`, because a hyphen and a letter both stop a number
+from starting; the plus sign and the caret did not. `1e+16` is what Python
+prints for a large float, so a model echoing a computed value produces it.
+The number pattern now refuses to start a number after a digit followed by
+`e` and a sign, or after a digit followed by a caret. It also refuses the
+base in front of a caret exponent and the mantissa in front of `×10^`,
+because otherwise the slot would have moved from the exponent to the 2 of
+`2^10` or the 6.02 of `6.02×10^23`. All of these now read `missing`.
+Nothing is parsed into a value: whether `1e+3` should read as 1000 is a
+separate call. `+14 days` still reads 14, and a caret after a letter or a
+space (`x^2 days`, `^10 days`) reads what it read before. Three spellings
+of a power were measured and left alone: `2**10` still reads 10,
+`10^{23}` still reads 23, and `10⁺³` still reads 10. One side effect: a
+token like `rev3e+14 days` used to read 14 and is now `missing`. PR #326.
