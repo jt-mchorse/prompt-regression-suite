@@ -3287,3 +3287,25 @@ context_for_next_session:
   - "DASH_LIKE_MARKS_OUTSIDE_PD_U2212_U00AD_U2043_U207B_U208B_STILL_READ_THE_SECOND_NUMBER_not_in_scope"
 followups: []
 ---
+
+---
+session: 2026-12-02T08:29Z
+issue: 324
+branch: session/2026-12-02-0823-issue-324
+focus: NUMBER_RE_READ_THE_EXPONENT_OF_1E_PLUS_16_AND_2_CARET_10_AS_THE_SLOT_VALUE_STATUS_OK_PLUS_AND_CARET_WERE_IN_NEITHER_START_GUARD_NOW_MISSING_LIKE_1E_MINUS_05
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 66
+  suite: "1887 passed on 3.12 and on 3.11; ruff, format, mypy clean (fresh venvs, pip install -e .[dev])"
+decisions_made: []
+measured: "main 6c46ab5, description 'days', integer and number slots alike: 1e+3 -> 3, 2.50e+06 -> 6, 1e+16 -> 16, 1E+3 -> 3, 1e<U+FF0B>3 -> 3, 6.02<U+00D7>10^23 -> 23, 2^10 -> 10, 10^-3 -> -3, all ok; 1e-05 and 1e3 missing. After: all missing; +14, e+3, '1e +3', x^2, '^10', 2**10, 10^{23} unchanged. Hunt matrices (138 rows x 2 slot types, 47 number rows) before/after: only exponent rows moved. Revert probe (diff.py, pycache cleared): 31 of 66 red; green = 5 already-missing, 24 unchanged-value, 5 number-beside-exponent, the 14 end-to-end pass. Start-guards-only neighbour 18 red (base and mantissa rows). render_regression_demo.py --no-screenshot byte-identical. PR #326."
+context_for_next_session:
+  - "_EXP_SIGN_IS_PLUS_FULLWIDTH_PLUS_U2212_a_start_is_refused_after_digit_e_sign_and_after_digit_caret_with_or_without_a_sign_ASCII_hyphen_was_already_refused_by_the_first_lookbehind"
+  - "THE_END_GUARD_REFUSES_THE_BASE_BEFORE_CARET_EXPONENT_AND_A_MANTISSA_BEFORE_TIMES_10_CARET_otherwise_2_caret_10_reads_2_and_6_02_times_10_caret_23_reads_6_02"
+  - "ONLY_A_DIGIT_BEFORE_THE_e_OR_THE_CARET_TRIGGERS_IT_x_caret_2_reads_2_and_caret_10_after_a_space_reads_10_as_before"
+  - "NOT_CHANGED_2_STAR_STAR_10_READS_10_AND_10_CARET_BRACE_23_READS_23_AND_10_SUPERSCRIPT_PLUS_3_READS_10_same_class_not_in_this_issue"
+  - "SIDE_EFFECT_rev3e_PLUS_14_days_READ_14_AND_IS_NOW_MISSING_the_lookbehind_sees_three_characters_not_the_whole_token"
+  - "PARSING_1E_PLUS_3_AS_1000_IS_A_SEPARATE_DECISION_NOT_MADE"
+followups: []
+---
