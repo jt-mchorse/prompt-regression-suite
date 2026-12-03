@@ -3309,3 +3309,26 @@ context_for_next_session:
   - "PARSING_1E_PLUS_3_AS_1000_IS_A_SEPARATE_DECISION_NOT_MADE"
 followups: []
 ---
+
+---
+session: 2026-12-03T08:27Z
+issue: 323
+branch: session/2026-12-02-0823-issue-323
+focus: ATOMIC_WRITE_TEXT_RENAMED_A_TEMP_FILE_OVER_EVERY_TARGET_SO_DEV_NULL_WAS_EXIT_2_AND_A_FIFO_BECAME_A_REGULAR_FILE_AND_DEV_STDOUT_WAS_EXIT_2_NOW_A_DEVICE_FIFO_OR_OPEN_DESCRIPTOR_IS_WRITTEN_THROUGH
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 64
+  suite: "1887 -> 1951 passed on 3.12 and on 3.11; ruff, format, mypy clean (fresh venvs, pip install -e .[dev])"
+decisions_made: []
+measured: "main 8aba0ff, macOS non-root 3.12, run --format json on the committed examples (own exit 1, artifact 1235 bytes). Before: --out /dev/null exit 2 EPERM on /dev/.null.<hex>.tmp; FIFO with reader exit 1, FIFO became a 1235-byte regular file, reader 0 bytes; /dev/stdout to a file, appended, piped, /dev/stderr, /dev/fd/3 all exit 2 ENOENT on /dev/fd/.N.<hex>.tmp. After: all exit 1; reader 1235 bytes and still a FIFO; redirect file 1235 bytes; append file 8 + 1235 bytes. diff, validate and render_regression_demo.py run against the same destinations in the tests. Revert probe (io.py restored to main, pycache cleared): 54 of 64 red (13 of them because _descriptor_alias does not exist on main), 10 green controls. Linux not measured locally (no container); PR #327 CI is the Linux run."
+context_for_next_session:
+  - "ORDER_IN_atomic_write_text_IS_descriptor_alias_THEN_symlink_resolve_THEN_read_only_refusal_THEN_passthrough_THEN_temp_and_rename"
+  - "_descriptor_alias_LOOKS_AT_THE_NAME_ONE_SYMLINK_HOP_AT_A_TIME_because_stat_of_dev_stdout_reports_whatever_fd_1_is_and_realpath_on_Linux_ends_at_the_redirects_file"
+  - "A_DESCRIPTOR_ALIAS_IS_WRITTEN_TO_os_dup_OF_THE_FD_not_a_fresh_open_so_nothing_is_truncated_and_an_append_redirect_keeps_its_lines_on_both_systems"
+  - "ANOTHER_PROCESS_PROC_PID_FD_N_IS_NOT_AN_ALIAS_and_takes_the_ordinary_path_unchanged"
+  - "A_FIFO_WITH_NO_READER_BLOCKS_IN_THE_OPEN_as_Path_write_text_does_a_chmod_444_FIFO_is_refused_before_any_open"
+  - "THIS_REPO_HAS_NO_check_writable_PREFLIGHT_so_the_sibling_socket_preflight_followup_does_not_apply"
+  - "FIFO_TESTS_OPEN_THE_READ_END_NONBLOCKING_FIRST_and_every_subprocess_has_a_60_s_timeout"
+followups: []
+---

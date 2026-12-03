@@ -2855,3 +2855,30 @@ space (`x^2 days`, `^10 days`) reads what it read before. Three spellings
 of a power were measured and left alone: `2**10` still reads 10,
 `10^{23}` still reads 23, and `10⁺³` still reads 10. One side effect: a
 token like `rev3e+14 days` used to read 14 and is now `missing`. PR #326.
+
+## 2026-12-03 — `--out /dev/null`, a named pipe and `/dev/stdout` are written instead of renamed over (#323)
+
+Every write in this package goes through one helper that writes a temp
+file beside the destination and renames it into place. That is right for a
+regular file and wrong for everything else. `--out /dev/null` exited 2,
+because a temp file cannot be created in `/dev`. A named pipe given as
+`--out` was replaced by a regular file, so the process reading the pipe
+received nothing. `--out /dev/stdout`, `/dev/stderr` and `/dev/fd/3` all
+exited 2 on macOS, whether the stream was a file or a pipe.
+
+The helper now does two things before it reaches the temp file. If the
+path names one of the process's own open descriptors (`/dev/stdout` and
+the like, also through a symlink), it writes to a duplicate of that
+descriptor. The redirect's file is not replaced and not truncated, so
+`>> log` keeps its earlier lines. Otherwise, if the destination exists and
+is a device, a pipe or a socket, it opens it and writes directly. A socket
+cannot be opened as a file, so that case ends in `error:` and exit 2 with
+the socket left alone; before, the socket was replaced by a regular file.
+Regular files, new files, read-only files and directories behave exactly
+as they did.
+
+`run`, `diff`, `validate` and the demo script were each run against
+`/dev/null`, a pipe, and `/dev/stdout` redirected, appended and piped, and
+compared with the same command writing an ordinary file. All measurements
+were taken on macOS; the PR's CI run is the check on Linux. The suite went
+from 1887 to 1951 passing. PR #327.
