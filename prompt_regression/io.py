@@ -17,6 +17,7 @@ import fnmatch
 import io
 import math
 import os
+import re
 import secrets
 import stat
 import sys
@@ -308,6 +309,141 @@ def _refuse_unwritable_target(target: Path) -> None:
         raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(target))
 
 
+def _is_passthrough_target(target: Path) -> bool:
+    """Whether *target* exists and is neither a regular file nor a directory (#323).
+
+    Temp-file-plus-rename only means something for a regular file. For a
+    character device it cannot work: the temp file has to be created in the
+    device's directory, so ``--out /dev/null`` ended in ``error: failed to
+    write /dev/null: [Errno 1] Operation not permitted:
+    '/dev/.null.<random>.tmp'`` and exit 2, where ``Path.write_text`` just
+    writes. For a FIFO it works and does the wrong thing: the rename replaced
+    the pipe with a regular file, so the process reading the pipe received
+    nothing and the name no longer led to it. The symlink fix (#219) and the
+    read-only fix (#316) each restored ``Path.write_text``'s behaviour for one
+    kind of existing target; this is the kind neither covered. Atomicity has
+    no meaning for a device or a pipe, so nothing is lost by writing through.
+    Sibling of python-async-llm-pipelines#251 and chunking-strategies-lab#332.
+
+    Called after ``_resolve_symlinked_target``, so a link to ``/dev/null`` is
+    seen as the device, and after ``_refuse_unwritable_target``, whose
+    ``os.stat`` has already let every error but a missing target propagate and
+    which has already refused a node without the write bit -- so a ``chmod
+    444`` FIFO is refused without being opened. A missing target is the create
+    case and a directory keeps its refusal: both answer ``False``.
+    """
+    try:
+        mode = os.stat(target).st_mode
+    except FileNotFoundError:
+        return False
+    return not stat.S_ISREG(mode) and not stat.S_ISDIR(mode)
+
+
+def _write_through(target: Path, text: str) -> None:
+    """Open *target* for writing and write *text*: no temp file, rename, chmod or fsync.
+
+    The same text layer as the temp file ``_open_temp`` creates (UTF-8, default
+    newline handling), so a FIFO's reader receives the bytes a regular file
+    would hold. Nothing is created beside the node, so the directory around it
+    does not have to be writable, and no parent ``mkdir`` runs: the node exists.
+
+    Two kinds behave as they do for ``Path.write_text``, because the open is
+    the same one. A FIFO nobody is reading blocks in the open until a reader
+    arrives. A unix socket cannot be opened as a file, so the open's own
+    ``OSError`` reaches the caller (the CLI write seams turn it into ``error:``
+    + exit 2) and the socket node is left as it was, where the rename used to
+    replace it with a regular file.
+    """
+    with open(target, "w", encoding="utf-8") as out:
+        out.write(text)
+
+
+#: The device names for the three standard descriptors.
+_STANDARD_STREAM_ALIASES = {"/dev/stdin": 0, "/dev/stdout": 1, "/dev/stderr": 2}
+#: ``/dev/fd/N`` (macOS, the BSDs) and ``/proc/<who>/fd/N`` (Linux, where
+#: ``/dev/fd`` is a link to ``/proc/self/fd``).
+_FD_ENTRY = re.compile(r"/(?:dev|proc/(?P<owner>self|[0-9]+))/fd/(?P<fd>[0-9]+)")
+# A symlink chain longer than this is a loop as far as the kernel is concerned
+# (Linux allows 40 hops, macOS 32), so the walk below stops there too and the
+# ordinary path reports the ELOOP.
+_MAX_LINK_HOPS = 40
+
+
+def _descriptor_alias(path: Path) -> int | None:
+    """The open descriptor of this process that *path* names, or ``None`` (#323).
+
+    ``--out /dev/stdout`` means "the stream this process was started with". The
+    file kind of the path cannot say so, because the kernel answers a ``stat``
+    of ``/dev/stdout`` with whatever descriptor 1 is. With stdout redirected to
+    a regular file the target therefore looked like a regular file and took the
+    temp-file-plus-rename path. Measured on macOS, where ``/dev/stdout`` is a
+    link to ``fd/1``: the temp file was attempted inside ``/dev/fd`` and every
+    form failed, a pipe included, with ``error: failed to write /dev/stdout:
+    [Errno 2] No such file or directory: '/dev/fd/.1.<random>.tmp'`` and exit
+    2. On Linux ``/dev/stdout`` is a symlink chain that ends at the redirect's
+    own file, which ``_resolve_symlinked_target`` follows; that was not run on
+    a Linux host before this change, and the tests cover both systems.
+
+    So the question is asked of the NAME, one symlink hop at a time, before
+    ``realpath`` can swap the alias for the file behind it. At each hop the
+    directory part is resolved (so ``/dev/fd/1`` is recognised on Linux, where
+    it is ``/proc/<pid>/fd/1``, and through a user's link to ``/dev``) and the
+    result is compared with ``/dev/stdin|stdout|stderr``, ``/dev/fd/N``,
+    ``/proc/self/fd/N`` and ``/proc/<this pid>/fd/N``. A user symlink to any of
+    them is followed to it. Another process's ``/proc/<pid>/fd/N`` is not this
+    process's descriptor and is left to the ordinary path.
+
+    Only the name is examined here. Whether descriptor N is open and writable
+    is ``_write_descriptor``'s question.
+    """
+    current = os.path.join(os.getcwd(), os.fspath(path))
+    for _ in range(_MAX_LINK_HOPS):
+        head, name = os.path.split(current)
+        located = os.path.join(os.path.realpath(head), name)
+        if located in _STANDARD_STREAM_ALIASES:
+            return _STANDARD_STREAM_ALIASES[located]
+        entry = _FD_ENTRY.fullmatch(located)
+        if entry is not None and entry["owner"] in (None, "self", str(os.getpid())):
+            return int(entry["fd"])
+        try:
+            link = os.readlink(located)
+        except OSError:
+            # Not a symlink (or missing, or not readable): the chain ends here.
+            return None
+        current = os.path.join(os.path.dirname(located), link)
+    return None
+
+
+def _write_descriptor(fd: int, path: Path, text: str) -> None:
+    """Write *text* to this process's open descriptor *fd*, which *path* names.
+
+    The write goes to a duplicate of the descriptor, not to a fresh open of the
+    path, so it lands where the descriptor already is: after anything this
+    process has printed, and at the end of the file for a ``>> log`` redirect,
+    whose earlier lines are kept. That is what ``Path.write_text`` to
+    ``/dev/stdout`` does on macOS, where opening ``/dev/fd/N`` duplicates the
+    descriptor. On Linux the same open is a second, independent open of the
+    file with its own offset, so duplicating is the one way to get the same
+    result on both. Nothing is truncated, renamed, chmod-ed or fsync-ed, and a
+    pipe or a terminal is written the same way as a file.
+
+    ``sys.stdout`` and ``sys.stderr`` are flushed first so text already printed
+    through them stays ahead of this write. A descriptor that is not open, or
+    not open for writing, fails with the kernel's own ``OSError``, which the
+    CLI write seams turn into ``error:`` + exit 2.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            stream.flush()
+    try:
+        duplicate = os.dup(fd)
+    except OSError as e:
+        raise OSError(e.errno, e.strerror, str(path)) from None
+    # `open` owns *duplicate* from here and closes it, also when it raises.
+    with open(duplicate, "w", encoding="utf-8") as out:
+        out.write(text)
+
+
 def atomic_write_text(path: PathArg, text: str) -> None:
     # `Path.write_text` is not atomic: SIGINT/SIGTERM/disk-full/OOM
     # between the implicit `open(..., "w")` truncate and `close()`
@@ -331,8 +467,23 @@ def atomic_write_text(path: PathArg, text: str) -> None:
     #
     # A read-only existing target is refused, as `Path.write_text` refuses it,
     # instead of being renamed over (#316). See `_refuse_unwritable_target`.
-    target = _resolve_symlinked_target(Path(path))
+    #
+    # All of that is for a regular file, existing or not yet created. An
+    # existing target that is a character device, a FIFO or a socket
+    # (`--out /dev/null`, a named pipe) is written straight through, with no
+    # temp file and no rename (#323). See `_is_passthrough_target`. A path that
+    # names one of this process's open descriptors (`/dev/stdout`, `/dev/fd/3`)
+    # is written to that descriptor. See `_descriptor_alias`.
+    requested = Path(path)
+    fd = _descriptor_alias(requested)
+    if fd is not None:
+        _write_descriptor(fd, requested, text)
+        return
+    target = _resolve_symlinked_target(requested)
     _refuse_unwritable_target(target)
+    if _is_passthrough_target(target):
+        _write_through(target, text)
+        return
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp_path: Path | None = None
     try:
