@@ -2882,3 +2882,37 @@ as they did.
 compared with the same command writing an ordinary file. All measurements
 were taken on macOS; the PR's CI run is the check on Linux. The suite went
 from 1887 to 1951 passing. PR #327.
+
+## 2026-12-04 — An emphasised or hyphenated "not" is still a negation (#325)
+
+A boolean slot read `True` for a negation whenever anything other than a
+plain space sat between the negation word and the positive term.
+`Refunds are **not** allowed.`, `Refunds are *not* allowed.`,
+`Refunds are _not_ allowed.`, `Refunds are not-allowed.`,
+`Refunds **aren't** allowed.` and `Refunds are **never** allowed.` all
+came back `True`. The pattern that spots a negated term required bare
+whitespace between its parts, and its word-boundary check counts `_` as a
+letter, so `_not_` was not seen as "not" at all.
+
+The gap between the negation word, up to two filler words and the term
+may now also hold marks that wrap or join words: `*`, `_`, a backtick,
+double quotes, a hyphen, and a single quote at the edge of a word. An
+underscore no longer counts as a letter at the edges of the negation word
+and the term. One filler word may sit in brackets, so `not (yet) allowed`
+reads `False`.
+
+Marks that can end a clause are deliberately not crossed: comma,
+semicolon, colon, full stop, `!`, `?` and the en and em dashes.
+`Refunds are not, however, allowed.` therefore still reads `True`,
+because crossing the comma would also flip `If not, refunds are allowed.`
+from a correct `True` to `False`. A struck-out `~~not~~` and a bracketed
+clause (`It is not (refunds are allowed).`) also stay `True`. The issue
+lists the comma case, `arent` and the two-word window as judgement calls;
+none of them moved.
+
+The PR was opened on 2026-12-03 and rebased onto the #323 fix on
+2026-12-04, when the suite, the lint and type gates and the revert probe
+were run again. The suite went from 1951 to 2027 passing on Python 3.12
+and 3.11. With only `diff.py` put back to main, 42 of the 76 new tests
+fail and 34 pass; the 34 are the controls for spellings that must not
+move. PR #328.
