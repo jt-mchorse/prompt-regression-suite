@@ -861,7 +861,39 @@ _BOOL_FALSE_RE = re.compile(r"\b(no|false|not\s+allowed|refused|disabled|denied)
 # that LLMs and word processors emit, and `ʼ` (U+02BC). The hand list spelled
 # eleven contractions with a straight apostrophe, so `aren’t allowed` and
 # `shouldn't be allowed` extracted True.
-_NEGATION_CUES = r"(?:not|never|cannot|no|\w+n['\u2019\u02bc]t)"
+#
+# `_ALNUM` is a letter or digit. `\w` also takes `_`, which in a model's answer is markdown
+# emphasis far more often than part of a word: under `\b`, `_not_ allowed` had
+# no cue at all and extracted True (#325).
+_ALNUM = r"[^\W_]"
+_NEGATION_CUES = rf"(?:not|never|cannot|no|{_ALNUM}+n['\u2019\u02bc]t)"
+
+# What may sit between the cue, the fillers and the term (#325). It was bare
+# whitespace, so `**not** allowed`, `*not* allowed`, `not-allowed`,
+# `not "allowed"` and `**aren't** allowed` broke the match and the positive
+# pattern read the term alone: True. The gap is now whitespace and/or marks
+# that WRAP or JOIN words -- markdown emphasis (`*`, `_`), a backtick, double
+# quotes, a hyphen (`-`, U+2010, U+2011) -- plus a single quote at a word edge
+# (inside a word it is a possessive, `John's`, not a wrapper).
+#
+# Deliberately NOT in the gap: marks that can end a clause -- `,` `;` `:` `.`
+# `!` `?` and the en/em dashes. `Refunds are not, however, allowed` needs the
+# comma crossed, but so would `If not, refunds are allowed`, which reads True
+# today and is right. `~` is out too: `~~not~~ allowed` is a struck-out "not".
+_GAP = (
+    r"(?:[\s*_`\"\u201c\u201d\u00ab\u00bb\-\u2010\u2011]"
+    r"|(?<!\w)['\u2018\u2019]|(?<=\w)['\u2018\u2019](?!\w))+"
+)
+
+# One filler word, optionally bracketed whole: `not (yet) allowed`. A bracket
+# is not a gap mark, so the cue cannot reach INTO a bracketed clause --
+# `It is not broken (refunds are allowed)` stays True. An inner `_` is allowed
+# only between letters, so a run of underscores has one reading (gap), not a
+# choice of gap or filler at every position; and the word is an atomic group,
+# so `a_b_c_...` is one filler rather than a split to retry at every `_`
+# (measured without it: 0.4 s on `not ` + 2,000 repeats of `a_`).
+_FILLER_WORD = rf"(?>{_ALNUM}+(?:_+{_ALNUM}+)*)"
+_FILLER = rf"(?:{_FILLER_WORD}|\({_FILLER_WORD}\)|\[{_FILLER_WORD}\])"
 
 # The window between cue and term: up to two short filler words, so
 # `cannot be enabled` and `is not currently permitted` are caught while an
@@ -869,7 +901,9 @@ _NEGATION_CUES = r"(?:not|never|cannot|no|\w+n['\u2019\u02bc]t)"
 # extractor by design — unbounded negation scope would be worse than the bug,
 # because it would start inverting sentences that merely contain a `not`.
 _NEGATED_TRUE_RE = re.compile(
-    rf"\b{_NEGATION_CUES}\b(?:\s+\w+){{0,2}}\s+\b(yes|true|allowed|permitted|enabled)\b",
+    rf"(?<!{_ALNUM}){_NEGATION_CUES}(?!{_ALNUM})"
+    rf"(?:{_GAP}{_FILLER}){{0,2}}{_GAP}"
+    rf"(yes|true|allowed|permitted|enabled)(?!{_ALNUM})",
     re.IGNORECASE,
 )
 

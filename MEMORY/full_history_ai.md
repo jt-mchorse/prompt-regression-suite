@@ -3332,3 +3332,26 @@ context_for_next_session:
   - "FIFO_TESTS_OPEN_THE_READ_END_NONBLOCKING_FIRST_and_every_subprocess_has_a_60_s_timeout"
 followups: []
 ---
+
+---
+session: 2026-12-04T08:22Z
+issue: 325
+branch: session/2026-12-03-0818-issue-325
+focus: NEGATED_TRUE_RE_NEEDED_BARE_WHITESPACE_BETWEEN_CUE_FILLER_AND_TERM_SO_AN_EMPHASISED_OR_HYPHENATED_NEGATION_READ_TRUE_NOW_THE_GAP_ADMITS_WRAPPING_AND_JOINING_MARKS_AND_UNDERSCORE_IS_NOT_A_LETTER_AT_THE_EDGES
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 76
+  suite: "1951 -> 2027 passed on 3.12 and on 3.11 after rebasing onto main 8572039; ruff check, ruff format --check, mypy clean"
+decisions_made: []
+measured: "Re-measured 2026-12-04 on the branch rebased onto main 8572039, macOS. diff_slots on a boolean slot, main -> branch: '**not** allowed', '*not* allowed', '_not_ allowed', 'not-allowed', \"**aren't** allowed\", '**never** allowed', 'not (yet) allowed' True -> False; 'status: not_allowed' None -> False. Unchanged: 'not, however, allowed' True, 'If not, refunds are allowed.' True, '~~not~~ allowed' True, 'It is not (refunds are allowed).' True, '_allowed_' None. Revert probe (diff.py restored to main, pycache cleared): 42 of 76 new tests red, 34 green as controls. The 74-row matrix, the 200,000-string superset check and the timings in PR 328 were measured on 2026-12-03 against main 8aba0ff and were not re-run today."
+context_for_next_session:
+  - "_GAP_IS_WHITESPACE_PLUS_STAR_UNDERSCORE_BACKTICK_DOUBLE_QUOTES_HYPHENS_AND_A_SINGLE_QUOTE_ONLY_AT_A_WORD_EDGE"
+  - "CLAUSE_ENDING_MARKS_ARE_DELIBERATELY_NOT_IN_THE_GAP_comma_semicolon_colon_full_stop_bang_question_en_and_em_dash_because_If_not_refunds_are_allowed_must_stay_True"
+  - "TILDE_IS_NOT_IN_THE_GAP_a_struck_out_not_stays_True"
+  - "A_BRACKET_IS_ACCEPTED_ONLY_AROUND_ONE_WHOLE_FILLER_WORD_so_the_cue_cannot_reach_into_a_bracketed_clause"
+  - "_FILLER_WORD_IS_AN_ATOMIC_GROUP_which_needs_Python_3_11_the_floor_in_pyproject_and_stops_not_is_allowed_being_split_at_the_underscore"
+  - "THE_TWO_FILLER_WINDOW_AND_BOOL_FALSE_RE_AND_BOOL_TRUE_RE_ARE_UNCHANGED_and_a_bare_term_inside_underscores_still_reads_missing"
+  - "LEFT_AS_JUDGEMENT_CALLS_FROM_THE_ISSUE_not_however_allowed_reads_True_and_aren_U2018_t_and_arent_read_True"
+followups: []
+---
