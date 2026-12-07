@@ -467,7 +467,35 @@ class SlotDelta:
 # `^10 days` -> 10, whose `^` follows a letter or a space. Reading `1e+3` as
 # 1000 is a separate decision and is not made here; `2**10`, `10^{23}` and
 # superscript exponents are untouched.
+#
+# Three spellings still got past those guards (#329), each read with status `ok`:
+#   - numpy prints a float with a bare trailing point, and the start guard
+#     wanted a digit straight before the `e`: `1.e+16 days` -> 16, and
+#     `1.e-05 days` -> 1 (the mantissa; `.e` is not `.digit`). A start is now
+#     refused after `<digit>.e<sign>` and an end before `.e<digit>`, signed or
+#     not. `14. Easy` and `14.e days` have no digit there and still read 14.
+#   - #321 made every dash refuse the START of an exponent, but the end guard
+#     on the base knew only `-` and `_EXP_SIGN`, so `10^–3 days` (en dash)
+#     read 10. And the mantissa guard allowed one space each side of the
+#     multiplication mark and no letter: `6.02 ×  10^23 days` and
+#     `6.02 x 10^23 days` read 6.02. The sign after `^` is now any dash too,
+#     the gap is any whitespace, and `x`/`X` is a multiplication mark in
+#     exactly one place: between a number and `10^<digit>` (signed or not).
+#     `2 x 4 days`, `14 x 10 days` and `3x faster` are not that and are unchanged.
+#   - `-` was a sign after anything but a word character, a `.` or a dash, so
+#     a range whose first end closes with a mark read its second end negated:
+#     `5%-10% days` -> -10 while `5%–10% days` and `14-5 days` read the first
+#     end. `-` is not a sign straight after `_NOT_SIGN_AFTER`: a percent or
+#     per-mille sign, a degree sign, a prime, or a closing bracket. The number
+#     after it then does not start, as in `14-5`, so these read 5. `(-10)`,
+#     `x=-5` and `5% -10%` (a space) still read the negative. Currency marks
+#     and the ASCII `"` inch mark are not in the set.
 _EXP_SIGN = "+\uff0b\u2212"  # plus, fullwidth plus, minus sign
+_NOT_SIGN_AFTER = (
+    "%\uff05\ufe6a\u2030\u2031"  # percent (fullwidth, small), per mille, per ten thousand
+    "\u00b0\u2032\u2033\u2034\u2057"  # degree; prime, double, triple, quadruple
+    ")\\]}\uff09\uff3d\uff5d"  # closing brackets, ASCII and fullwidth
+)
 _DASH = (
     "\u058a\u05be\u1400\u1806"  # Armenian hyphen, maqaf, Canadian syllabics, Mongolian
     "\u2010\u2011\u2012\u2013\u2014\u2015"  # hyphen, non-breaking, figure, en, em, bar
@@ -488,9 +516,11 @@ _NUM_SEP = (
 )
 _NUMBER_RE = re.compile(
     rf"(?<![\w.{_DASH}-])(?<!\d[{_NUM_SEP}])"
-    rf"(?<!\d[eE][{_EXP_SIGN}])(?<!\d\^)(?<!\d\^[{_EXP_SIGN}])-?"
+    rf"(?<!\d[eE][{_EXP_SIGN}])(?<!\d\.[eE][{_EXP_SIGN}])(?<!\d\^)(?<!\d\^[{_EXP_SIGN}])"
+    rf"(?:(?<![{_NOT_SIGN_AFTER}])-)?"
     r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
-    rf"(?!\w|\.\d|[{_NUM_SEP}]\d|\^[{_EXP_SIGN}-]?\.?\d|\s?[\u00d7*\u22c5\u2219]\s?10\^)"
+    rf"(?!\w|\.\d|[{_NUM_SEP}]\d|\.[eE][{_EXP_SIGN}{_DASH}-]?\d|\^[{_EXP_SIGN}{_DASH}-]?\.?\d"
+    rf"|\s*[\u00d7*\u22c5\u2219]\s*10\^|\s*[xX]\s*10\^[{_EXP_SIGN}{_DASH}-]?\d)"
 )
 _INTEGER_RE = _NUMBER_RE
 # A single-quoted span opens after a non-word character and closes before one

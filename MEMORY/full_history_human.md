@@ -2958,3 +2958,39 @@ Everything was measured on macOS; on Linux `update` may resolve
 `/dev/fd/3` to the real file and replace it by rename, which the
 command-line test also accepts, and the PR's CI run is the check there.
 PR #332.
+
+## 2026-12-07 — `1.e+16`, `10^–3`, `6.02 x 10^23` and `5%-10%` no longer hand a slot a number the text does not state (#329)
+
+Three spellings next to the ones #324 and #321 fixed still made a number
+slot read the wrong number with status `ok`. A float printed with a bare
+trailing point, which is how numpy prints one, read its exponent or its
+mantissa: `1.e+16 days` gave 16 and `1.e-05 days` gave 1. A power whose
+exponent sign was an en dash (`10^–3 days`), or whose multiplication mark
+had two spaces beside it or was the letter x (`6.02 x 10^23 days`), read
+its base or its mantissa. And a range written with an ASCII hyphen after
+a percent sign, a degree sign, a prime or a closing bracket read its
+second end as a negative number: `5%-10% days` gave -10.
+
+The first two groups are now `missing`, the same as `1e+16 days` and
+`10^-3 days`. The range reads its first end, 5, the same as `14-5 days`
+and the en-dash form. The letter x counts as a multiplication mark in one
+place only, between a number and `10^` followed by a digit, so
+`2 x 4 days`, `14 x 10 days` and `3x faster` read what they read before.
+
+One side effect: because a hyphen straight after one of those closing
+marks is no longer a sign, `%-10 days`, `)-10 days` and `f(x)-5 days`
+used to read the negative number and are now `missing`, like
+`window-14`. `(-10)`, `x=-5` and `5% -10%` with a space still read the
+negative. Currency marks and the ASCII `"` inch mark were left out of the
+set, and `2**10`, `10^{23}`, superscripts, `1 000` and `1/2` are pinned as
+they read today.
+
+The code change and the test file were written by a session on
+2026-12-04 that was interrupted before committing. This session rebased
+them onto main e158add, reproduced every row of the issue on main, and
+ran the gates. The suite went from 2027 to 2152 passing on Python 3.11
+and 3.12. With only `diff.py` put back to main, 48 of the 125 new tests
+fail and 77 pass; the 77 are controls for rows that must not move.
+Extraction on ten 10,000-character adversarial strings took 0.3 to 2.9 ms
+before and 0.15 to 2.8 ms after. The committed regression demo
+regenerates unchanged. PR #331.

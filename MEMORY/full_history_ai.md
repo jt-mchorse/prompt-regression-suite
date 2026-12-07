@@ -3377,3 +3377,27 @@ context_for_next_session:
   - "write_descriptor_OPENS_THE_DUPLICATE_WITH_closefd_False_AND_CLOSES_IT_IN_A_finally_OverflowError_from_os_dup_becomes_EBADF"
 followups: []
 ---
+
+---
+session: 2026-12-07T08:22Z
+issue: 329
+branch: session/2026-12-04-0824-issue-329
+focus: NUMBER_RE_STILL_READ_AN_EXPONENT_A_BASE_OR_A_NEGATED_RANGE_END_FOR_1_DOT_E_PLUS_16_AND_10_CARET_EN_DASH_3_AND_6_02_x_10_CARET_23_AND_5_PERCENT_HYPHEN_10_PERCENT_NOW_MISSING_OR_THE_FIRST_END
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 125
+  suite: "2027 -> 2152 passed on 3.11 and on 3.12 on main e158add; ruff check, ruff format --check, mypy clean"
+decisions_made: []
+measured: "main e158add, number slot 'Number of days', before -> after: '1.e+16 days' 16.0 -> missing; '1.e-05 days' 1.0 -> missing; 'Mean wait: 3.e+01 days' 1.0 -> missing; '10^<U+2013>3 days' 10.0 -> missing; '2^<U+2013>10 days' 2.0 -> missing; '6.02 <U+00D7>  10^23 days' (two spaces) 6.02 -> missing; '6.02 x 10^23 days' 6.02 -> missing; '5%-10% days', '5<U+00B0>-10<U+00B0> days', '(5)-10 days' -10.0 -> 5.0. Revert probe with diff.py put back to main: 48 of 125 new cases red, 77 green controls. extract_slots on ten 10,000-character adversarial strings: 0.3-2.9 ms before, 0.15-2.8 ms after. docs/regression_demo.html regenerates with no diff. PR 331."
+context_for_next_session:
+  - "A_START_IS_REFUSED_AFTER_digit_DOT_e_sign_AND_AN_END_BEFORE_DOT_e_optional_sign_digit_so_14_DOT_Easy_and_14_DOT_e_days_still_read_14"
+  - "THE_SIGN_AFTER_CARET_IN_THE_END_GUARD_IS_NOW_ANY_DASH_IN_DASH_and_the_gap_around_a_multiplication_mark_is_any_whitespace_run"
+  - "THE_LETTER_x_IS_A_MULTIPLICATION_MARK_ONLY_BETWEEN_A_NUMBER_AND_10_CARET_optional_sign_digit_so_2_x_4_days_and_14_x_10_days_and_3x_faster_are_unchanged"
+  - "HYPHEN_IS_NOT_A_SIGN_STRAIGHT_AFTER_NOT_SIGN_AFTER_percent_per_mille_degree_primes_closing_brackets_ASCII_and_fullwidth"
+  - "SIDE_EFFECT_percent_hyphen_10_days_and_close_paren_hyphen_10_days_and_f_x_hyphen_5_days_READ_THE_NEGATIVE_AND_ARE_NOW_MISSING_like_window_hyphen_14"
+  - "NOT_IN_THE_SET_currency_marks_and_the_ASCII_double_quote_inch_mark_5_dollar_hyphen_10_dollar_still_reads_minus_10"
+  - "NOT_CHANGED_2_STAR_STAR_10_AND_10_CARET_BRACE_23_AND_SUPERSCRIPTS_AND_1_SPACE_000_AND_1_SLASH_2_pinned_as_they_read_today"
+  - "A_SLOT_FAILS_THE_DIFF_ONLY_WHEN_MISSING_so_the_range_half_changes_a_value_but_cannot_change_a_verdict"
+followups: []
+---
