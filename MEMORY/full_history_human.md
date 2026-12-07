@@ -2916,3 +2916,45 @@ were run again. The suite went from 1951 to 2027 passing on Python 3.12
 and 3.11. With only `diff.py` put back to main, 42 of the 76 new tests
 fail and 34 pass; the 34 are the controls for spellings that must not
 move. PR #328.
+
+## 2026-12-07 — A snapshot is not written to an open descriptor; two descriptor errors are reported cleanly (#330)
+
+The #323 fix taught the package's one write helper to write to an open
+descriptor when the path names one (`/dev/stdout`, `/dev/fd/3`). That is
+right for a report and it opened three edge cases, all reproduced on main
+before anything was changed.
+
+First, `prompt-snap update --snapshot /dev/fd/3 ... 3<>k.yml` read the
+snapshot through the descriptor, which left the offset at the end of the
+file, and then wrote the new snapshot there. It printed `updated` and
+exited 0. A 2520-byte snapshot became a 4459-byte file holding two YAML
+documents, and `validate` refused it for its duplicate `id` key.
+`save_snapshot` now refuses a path that names one of the process's open
+descriptors, before writing anything, because a snapshot is a file that
+is replaced whole. `update` already turned a write error into `error:`
+and exit 2, so the command line needed no change, and the file is left
+byte-identical. `update` is the only caller of `save_snapshot` outside
+the tests.
+
+Second, `--out /dev/fd/99999999999999999999` ended in a traceback,
+because the number does not fit the integer type `os.dup` takes. It is
+now the same "Bad file descriptor" error a closed descriptor gives, with
+exit 2. While reproducing this a second form turned up: a number of more
+than 4300 digits failed one line earlier, inside `int`. Both are handled
+in the same place.
+
+Third, when the descriptor was a directory the helper's duplicate of it
+was never closed: five failed writes left five extra descriptors open.
+The duplicate is now closed whatever happens, and the count stays level.
+
+Report outputs behave exactly as they did after #323. The work was
+started on 2026-12-04 by a session that was interrupted with the source
+change written and no tests; this session reproduced the three cases on
+main e158add, checked the change, wrote the 27 tests and ran the gates.
+The suite went from 2027 to 2054 passing on Python 3.12 and also passes
+on 3.11. With only `io.py` put back to main, 15 of the 27 new tests fail
+and 12 pass; the 12 are controls for behaviour that must not move.
+Everything was measured on macOS; on Linux `update` may resolve
+`/dev/fd/3` to the real file and replace it by rename, which the
+command-line test also accepts, and the PR's CI run is the check there.
+PR #332.

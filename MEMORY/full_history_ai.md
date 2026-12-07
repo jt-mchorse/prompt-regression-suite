@@ -3355,3 +3355,25 @@ context_for_next_session:
   - "LEFT_AS_JUDGEMENT_CALLS_FROM_THE_ISSUE_not_however_allowed_reads_True_and_aren_U2018_t_and_arent_read_True"
 followups: []
 ---
+
+---
+session: 2026-12-07T08:22Z
+issue: 330
+branch: session/2026-12-04-0824-issue-330
+focus: UPDATE_THROUGH_DEV_FD_N_APPENDED_A_SECOND_YAML_DOCUMENT_AND_EXITED_0_AN_OVERSIZED_FD_NUMBER_RAISED_OVERFLOWERROR_AND_THE_DUP_LEAKED_WHEN_OPEN_FAILED_NOW_SAVE_SNAPSHOT_REFUSES_A_DESCRIPTOR_AND_BOTH_OTHERS_ARE_OSERROR_WITH_THE_DUP_CLOSED
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 27
+  suite: "2027 -> 2054 passed on 3.12; exit 0 on 3.11; ruff, format, mypy clean (venvs left by the interrupted 12-04 session, editable installs pointing at this worktree)"
+decisions_made: []
+measured: "main e158add, macOS non-root 3.12. A: update --snapshot /dev/fd/3 --force with 3<>k.yml printed 'updated /dev/fd/3', exit 0, 2520-byte snapshot became 4459 bytes with two id keys, validate exit 1 'found duplicate key id'; after: 'error: failed to write /dev/fd/3: [Errno 22] a snapshot is replaced whole and cannot be written to an open descriptor', exit 2, file byte-identical. B: atomic_write_text('/dev/fd/99999999999999999999') OverflowError and validate --out the same path traceback exit 1; a 5000-digit number ValueError from int; after: OSError EBADF naming the path, CLI 'error:' exit 2, for both. C: 5 writes to a directory descriptor, each EISDIR, open descriptors 5 -> 10; after: count unchanged. Revert probe (io.py restored to main, pycache cleared): 15 of 27 red, 12 green controls. Linux not measured locally; PR 332 CI is the Linux run."
+context_for_next_session:
+  - "save_snapshot_REFUSES_ANY_PATH_WHERE_descriptor_alias_IS_NOT_NONE_WITH_OSError_EINVAL_as_its_LAST_check_before_the_write_so_every_earlier_refusal_keeps_its_own_message"
+  - "atomic_write_text_IS_UNCHANGED_FOR_REPORTS_out_dev_stdout_and_out_dev_fd_N_still_write_at_the_descriptors_offset"
+  - "update_IS_THE_ONLY_NON_TEST_CALLER_OF_save_snapshot_and_already_maps_OSError_to_error_plus_exit_2"
+  - "update_RESOLVES_ITS_PATH_FIRST_on_Linux_dev_fd_N_may_resolve_to_the_real_file_and_be_replaced_by_rename_the_CLI_test_accepts_exit_2_unchanged_OR_exit_0_one_document_and_requires_exit_2_on_darwin"
+  - "descriptor_alias_CUTS_THE_DIGITS_TO_20_SIGNIFICANT_ONES_BEFORE_int_because_int_refuses_more_than_4300_digits_the_cut_number_is_still_past_a_C_int_so_os_dup_refuses_it"
+  - "write_descriptor_OPENS_THE_DUPLICATE_WITH_closefd_False_AND_CLOSES_IT_IN_A_finally_OverflowError_from_os_dup_becomes_EBADF"
+followups: []
+---
