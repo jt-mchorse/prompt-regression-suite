@@ -367,6 +367,9 @@ _FD_ENTRY = re.compile(r"/(?:dev|proc/(?P<owner>self|[0-9]+))/fd/(?P<fd>[0-9]+)"
 # (Linux allows 40 hops, macOS 32), so the walk below stops there too and the
 # ordinary path reports the ELOOP.
 _MAX_LINK_HOPS = 40
+# More significant digits than a descriptor number can have: 10**19 is already
+# past a 64-bit integer. See `_descriptor_alias`.
+_MAX_FD_DIGITS = 20
 
 
 def _descriptor_alias(path: Path) -> int | None:
@@ -394,7 +397,11 @@ def _descriptor_alias(path: Path) -> int | None:
     process's descriptor and is left to the ordinary path.
 
     Only the name is examined here. Whether descriptor N is open and writable
-    is ``_write_descriptor``'s question.
+    is ``_write_descriptor``'s question, and so is a number no descriptor can
+    have (#330). The digits are cut to ``_MAX_FD_DIGITS`` significant ones
+    before ``int`` sees them, because ``int`` refuses a string of more than
+    4300 digits with a ``ValueError``; a number cut that way is still too large
+    to be a descriptor, so ``_write_descriptor`` refuses it like any other.
     """
     current = os.path.join(os.getcwd(), os.fspath(path))
     for _ in range(_MAX_LINK_HOPS):
@@ -404,7 +411,7 @@ def _descriptor_alias(path: Path) -> int | None:
             return _STANDARD_STREAM_ALIASES[located]
         entry = _FD_ENTRY.fullmatch(located)
         if entry is not None and entry["owner"] in (None, "self", str(os.getpid())):
-            return int(entry["fd"])
+            return int(entry["fd"].lstrip("0")[:_MAX_FD_DIGITS] or "0")
         try:
             link = os.readlink(located)
         except OSError:
@@ -431,17 +438,32 @@ def _write_descriptor(fd: int, path: Path, text: str) -> None:
     through them stays ahead of this write. A descriptor that is not open, or
     not open for writing, fails with the kernel's own ``OSError``, which the
     CLI write seams turn into ``error:`` + exit 2.
+
+    A number too large to be a descriptor is the same error (#330). ``os.dup``
+    raises ``OverflowError`` for anything past a C ``int``, which no write seam
+    catches: ``--out /dev/fd/99999999999999999999`` was a traceback and exit 1.
+    It is reported as ``EBADF`` naming the path, as a closed descriptor is.
+
+    The duplicate is closed here, whatever happens (#330). ``open`` does not
+    close a descriptor it was handed when the open itself fails, which it does
+    for a descriptor that is a directory (``EISDIR``): the duplicate stayed
+    open, one more per call for a library caller. So ``open`` is told not to
+    own it (``closefd=False``) and the ``finally`` is its one owner.
     """
     for stream in (sys.stdout, sys.stderr):
         with contextlib.suppress(OSError, ValueError, AttributeError):
             stream.flush()
     try:
         duplicate = os.dup(fd)
+    except OverflowError:
+        raise OSError(errno.EBADF, os.strerror(errno.EBADF), str(path)) from None
     except OSError as e:
         raise OSError(e.errno, e.strerror, str(path)) from None
-    # `open` owns *duplicate* from here and closes it, also when it raises.
-    with open(duplicate, "w", encoding="utf-8") as out:
-        out.write(text)
+    try:
+        with open(duplicate, "w", encoding="utf-8", closefd=False) as out:
+            out.write(text)
+    finally:
+        os.close(duplicate)
 
 
 def atomic_write_text(path: PathArg, text: str) -> None:
@@ -507,6 +529,16 @@ def save_snapshot(snapshot: Snapshot, path: PathArg) -> Path:
     The output is deterministic (sorted keys turned off so author order
     survives, default_flow_style=False so blocks are readable in PR diffs).
     Atomic via ``atomic_write_text``.
+
+    A path that names one of this process's open descriptors (``/dev/fd/3``,
+    ``/dev/stdout``, a link to either) is refused with an ``OSError`` before
+    any bytes are written (#330). A snapshot is a file that is replaced whole.
+    ``atomic_write_text`` writes such a path at the descriptor's current
+    offset without truncating, which is right for a report (``--out
+    /dev/stdout``) and wrong here: ``prompt-snap update --snapshot /dev/fd/3
+    ... 3<>k.yml`` read the file to its end, appended the new document after
+    the old one, printed ``updated`` and exited 0, and ``validate`` then
+    refused the file for its duplicate ``id`` key.
     """
     p = Path(path)
     # The rule `load_snapshot` states, applied here too (#165). Before any bytes
@@ -573,6 +605,14 @@ def save_snapshot(snapshot: Snapshot, path: PathArg) -> Path:
         raise SnapshotValidationError(
             f"{p}: refusing to write a snapshot load_snapshot would refuse: {e}"
         ) from None
+    # Last, so every refusal above keeps its own message; still before any
+    # bytes are written. See the docstring.
+    if _descriptor_alias(p) is not None:
+        raise OSError(
+            errno.EINVAL,
+            "a snapshot is replaced whole and cannot be written to an open descriptor",
+            str(p),
+        )
     atomic_write_text(p, rendered)
     return p
 
