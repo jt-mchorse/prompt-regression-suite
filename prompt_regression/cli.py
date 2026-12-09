@@ -346,7 +346,14 @@ def _row_for(path: Path, snap: Snapshot, result: DiffResult) -> dict:
 
 
 def _run_command(args: argparse.Namespace) -> int:
-    snapshots_dir = Path(args.snapshots).resolve()
+    # `resolve()` reads the working directory for a relative path and raises
+    # `FileNotFoundError` when that directory has been removed (#334): an
+    # operator input error like the missing directory below, not a traceback.
+    try:
+        snapshots_dir = Path(args.snapshots).resolve()
+    except OSError as e:
+        _eprint(f"error: snapshots dir not found: {args.snapshots}: {e}")
+        return 2
     if not snapshots_dir.is_dir():
         _eprint(f"error: snapshots dir not found: {snapshots_dir}")
         return 2
@@ -761,11 +768,14 @@ def _update_command(args: argparse.Namespace) -> int:
         )
         return 2
 
-    snapshot_path = Path(args.snapshot).resolve()
     # A malformed/missing snapshot is an operator input error: land it as a clean
     # `error:` + exit 2, not a raw traceback at exit 1. `run` got this guard in
     # #99; `update` reads through the same `load_snapshot` seam and needs it too.
+    # The `resolve()` is inside the guard as it is in `diff`: for a relative
+    # path it raises `FileNotFoundError` when the working directory has been
+    # removed (#334).
     try:
+        snapshot_path = Path(args.snapshot).resolve()
         snap = load_snapshot(snapshot_path)
     except (OSError, UnicodeDecodeError, SnapshotValidationError, yaml.YAMLError) as e:
         _eprint(f"error: could not load snapshot {args.snapshot}: {e}")
