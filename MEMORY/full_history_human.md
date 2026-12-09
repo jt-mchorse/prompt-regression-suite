@@ -3022,3 +3022,47 @@ new tests fail and 11 pass; the 11 are controls. Each command-line test
 runs a child process that removes its own working directory, so the test
 process never changes directory. No Linux host was available locally, so
 CI is the first Linux run of these tests. PR #336.
+
+## 2026-12-09 — Underscore emphasis no longer hides a number or a yes/no word (#333)
+
+A model that writes `_14_` or `_Yes_` is using markdown emphasis, but the
+slot matcher treated the underscore as a letter. Three patterns in
+`prompt_regression/diff.py` did this: both guards of the number pattern and
+the word boundaries around the two yes/no patterns. On main 6b3045e,
+`The window is _14_ days.` had no number, `Order 4417: the window is _14_
+days.` read 4417, `_Yes_` had no boolean, and `Is a refund allowed? _No_.`,
+`Your request to be allowed a refund is _denied_.` and `Allowed: _false_`
+all read True, because the emphasised negative was invisible and the plain
+positive beside it was not. From the command line, a candidate written with
+underscores failed a diff with both slots missing, and `update --canonical`
+refused the same text.
+
+One to three underscores at the edge of a word now count as emphasis for
+all three patterns. An underscore between two letters or digits is still
+part of a name, so `window_14`, `14_days`, `1_000`, `refund_allowed`,
+`allow_no_reply` and `is_enabled` read exactly what they read before. Four
+or more underscores are a fill-in blank and are not emphasis. The six rows
+above now read 14, 14, True, False, False and False, and the command-line
+case passes and updates.
+
+Rows that moved without being named in the issue: bold and bold-italic
+forms (`__14__`, `___Yes___`); emphasis that spans more than the value
+(`_14 days_`, `_No, you cannot get one._`); and one-sided underscores at a
+word edge (`_enabled` is True, `_14 days` is 14), which match how the `*`
+forms already read. `Refunds are _allowed_.` was pinned as missing by the
+#325 test file and is now True; that row was updated. The exponent and
+separator guards do not look through underscores, so `1e+_16_ days` reads
+16, as `1e+**16** days` does.
+
+The first draft put the full stop and the dashes inside a negated
+character class, which quietly stopped refusing them: `3._5_ days` and
+`window-_14_ days` moved. The before/after matrix showed it and the guard
+is now written as an alternation.
+
+The suite went from 2179 to 2328 passing on Python 3.12 and 3.11. With
+only `diff.py` put back to main, 77 of the 149 new tests fail and 72 pass;
+the 72 are controls. Main's `diff.py` loaded beside the branch's gave the
+same result on 200,000 random strings without an underscore and on the
+2,792 test-suite string literals without one. Seven adversarial strings of
+6,000 to 12,000 characters took 0.7 to 1.0 ms before and 1.2 to 9.9 ms
+after. The committed regression demo regenerates unchanged. PR #337.

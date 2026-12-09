@@ -3421,3 +3421,28 @@ context_for_next_session:
   - "THE_DELETED_CWD_TESTS_RUN_A_CHILD_THAT_REMOVES_ITS_OWN_WORKING_DIRECTORY_the_pytest_process_never_changes_directory_and_no_arm_is_skipped_on_Linux"
 followups: []
 ---
+
+---
+session: 2026-12-09T08:25Z
+issue: 333
+branch: session/2026-12-08-0822-issue-333
+focus: UNDERSCORE_EMPHASIS_HID_NUMBER_AND_BOOLEAN_SLOTS_14_IN_UNDERSCORES_WAS_MISSING_AND_ALLOWED_QUESTION_NO_IN_UNDERSCORES_READ_TRUE_NOW_ONE_TO_THREE_UNDERSCORES_AT_A_WORD_EDGE_ARE_EMPHASIS_FOR_NUMBER_RE_AND_BOTH_BOOL_PATTERNS
+phase: shipped
+delta:
+  files_changed: 3
+  tests_added: 149
+  suite: "2179 -> 2328 passed on 3.12 and on 3.11; ruff check, ruff format --check, mypy clean (venvs left by the interrupted 12-08 session, editable installs pointing at this worktree)"
+decisions_made: []
+measured: "main 6b3045e, macOS 3.12, extract_slots, number slot 'Number of days' and boolean slot 'Whether a refund is allowed', before -> after: 'The window is _14_ days.' missing -> 14.0; 'Order 4417: the window is _14_ days.' 4417.0 -> 14.0; '_Yes_' missing -> True; 'Is a refund allowed? _No_.' True -> False; 'Your request to be allowed a refund is _denied_.' True -> False; 'Allowed: _false_' True -> False. CLI on a two-slot snapshot, threshold 0.3 warn-band 0: the underscore candidate was verdict fail exit 1 with both slots missing and update --canonical was refused exit 2; now pass exit 0 and written exit 0. Matrices: 21 of 48 number rows and 25 of 55 boolean rows moved. main diff.py loaded beside the branch: 0 of 200,000 random strings without an underscore differ, 0 of 2,792 test-suite literals without an underscore differ; on 78,243 random strings with one, no value became missing. Revert probe (diff.py restored to main, pycache cleared): 77 of 149 red, 72 green controls. Seven 6,000-12,000 character adversarial strings: 0.7-1.0 ms before, 1.2-9.9 ms after, except '___no' x 3000 at 537 ms before and 490 ms after (in NEGATED_TRUE_RE, not touched). render_regression_demo.py --no-screenshot leaves the tree unchanged. PR 337."
+context_for_next_session:
+  - "_EMPHASIS_IS_UNDERSCORE_ZERO_TO_THREE_and_BOOL_TRUE_RE_AND_BOOL_FALSE_RE_ARE_not_word_EMPHASIS_term_EMPHASIS_not_word_so_with_no_underscore_they_match_what_word_boundaries_matched"
+  - "NUMBER_RE_FIRST_START_GUARD_IS_FIVE_LOOKBEHINDS_NO_START_then_NO_START_plus_one_two_three_underscores_then_four_underscores_because_re_lookbehind_is_fixed_width"
+  - "NO_START_IS_ALNUM_OR_DOT_OR_ANY_DASH_written_as_an_alternation_a_negated_class_with_dot_and_dash_inside_it_silently_stops_refusing_them_my_first_draft_did_that_and_3_dot_5_and_window_hyphen_14_moved"
+  - "THE_END_GUARD_REFUSES_zero_to_three_underscores_then_ALNUM_or_four_underscores_so_14_days_joined_by_underscore_and_1_underscore_000_are_unchanged"
+  - "ONE_SIDED_UNDERSCORES_AT_A_WORD_EDGE_ARE_READ_underscore_enabled_is_True_and_underscore_14_days_is_14_same_as_the_asterisk_forms"
+  - "THE_SEPARATOR_AND_EXPONENT_GUARDS_DO_NOT_LOOK_THROUGH_UNDERSCORES_so_1e_plus_underscore_16_underscore_reads_16_as_the_double_asterisk_form_does"
+  - "tests_test_boolean_negation_punctuation_ROW_Refunds_are_underscore_allowed_underscore_WAS_PINNED_None_BY_325_AND_IS_NOW_True"
+  - "_ALNUM_MOVED_UP_BESIDE_NUMBER_RE_because_the_number_pattern_now_uses_it"
+  - "FULL_SUITE_RUNS_FROM_TWO_AGENTS_COLLIDE_ON_tmp_pytest_of_user_pytest_current_pass_basetemp"
+followups: []
+---
