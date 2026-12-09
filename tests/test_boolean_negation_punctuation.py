@@ -144,8 +144,9 @@ def test_every_positive_term_is_covered(term: str) -> None:
         # Left out on purpose (#325): U+2018 as an apostrophe, no apostrophe.
         (f"Refunds aren{LSQ}t allowed.", True),
         ("Refunds arent allowed.", True),
-        # The term alone inside `_..._` is unchanged here.
-        ("Refunds are _allowed_.", None),
+        # The term alone inside `_..._` did not move in #325 and read missing;
+        # #333 made a word-edge underscore emphasis for the positive pattern too.
+        ("Refunds are _allowed_.", True),
     ],
 )
 def test_neighbouring_spellings_do_not_move(text: str, expected: object) -> None:

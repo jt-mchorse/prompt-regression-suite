@@ -490,6 +490,21 @@ class SlotDelta:
 #     after it then does not start, as in `14-5`, so these read 5. `(-10)`,
 #     `x=-5` and `5% -10%` (a space) still read the negative. Currency marks
 #     and the ASCII `"` inch mark are not in the set.
+#
+# An underscore at a word edge is markdown emphasis, not part of the number
+# (#333). `\w` takes `_`, so both guards refused `_14_`: `The window is _14_
+# days.` read `missing` while `**14**` read 14, and with a second number in the
+# text (`Order 4417: ...`) the slot read that one instead, status `ok`. A run
+# of one to three underscores (`_x_`, `__x__`, `___x___`) is now looked
+# through on both sides, and whatever is beyond it is judged as before: a
+# letter, a digit, a `.` or a dash still refuses the start, a letter or digit
+# still refuses the end. So `window_14`, `14_days`, `1_000`, `v2_14` and
+# `window-_14_` read exactly as they did, and four or more underscores (a
+# fill-in blank) are not emphasis. Only the first start guard and the first
+# end alternative look through the run; the separator and exponent guards
+# see the characters as written.
+_ALNUM = r"[^\W_]"  # a letter or digit: `\w` without `_`
+_EMPHASIS = r"_{0,3}"  # the underscore run of markdown emphasis, either side of a word
 _EXP_SIGN = "+\uff0b\u2212"  # plus, fullwidth plus, minus sign
 _NOT_SIGN_AFTER = (
     "%\uff05\ufe6a\u2030\u2031"  # percent (fullwidth, small), per mille, per ten thousand
@@ -514,12 +529,15 @@ _NUM_SEP = (
     "\u00a0\u202f"  # no-break and narrow no-break space: fr/ru/pl group marks
     "\u2009\u2007"  # thin space (SI group mark) and figure space (made for digits)
 )
+# What a number may not start straight after: a letter, a digit, a `.` or a dash.
+_NO_START = rf"(?:{_ALNUM}|[.{_DASH}-])"
 _NUMBER_RE = re.compile(
-    rf"(?<![\w.{_DASH}-])(?<!\d[{_NUM_SEP}])"
+    rf"(?<!{_NO_START})(?<!{_NO_START}_)(?<!{_NO_START}__)(?<!{_NO_START}___)(?<!____)"
+    rf"(?<!\d[{_NUM_SEP}])"
     rf"(?<!\d[eE][{_EXP_SIGN}])(?<!\d\.[eE][{_EXP_SIGN}])(?<!\d\^)(?<!\d\^[{_EXP_SIGN}])"
     rf"(?:(?<![{_NOT_SIGN_AFTER}])-)?"
     r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
-    rf"(?!\w|\.\d|[{_NUM_SEP}]\d|\.[eE][{_EXP_SIGN}{_DASH}-]?\d|\^[{_EXP_SIGN}{_DASH}-]?\.?\d"
+    rf"(?!_{{0,3}}{_ALNUM}|____|\.\d|[{_NUM_SEP}]\d|\.[eE][{_EXP_SIGN}{_DASH}-]?\d|\^[{_EXP_SIGN}{_DASH}-]?\.?\d"
     rf"|\s*[\u00d7*\u22c5\u2219]\s*10\^|\s*[xX]\s*10\^[{_EXP_SIGN}{_DASH}-]?\d)"
 )
 _INTEGER_RE = _NUMBER_RE
@@ -870,8 +888,21 @@ def _sentence_around(text: str, idx: int) -> str:
     return text[start:].strip()
 
 
-_BOOL_TRUE_RE = re.compile(r"\b(yes|true|allowed|permitted|enabled)\b", re.IGNORECASE)
-_BOOL_FALSE_RE = re.compile(r"\b(no|false|not\s+allowed|refused|disabled|denied)\b", re.IGNORECASE)
+# A yes/no word may be wrapped in underscore emphasis (#333), under the rule
+# `_NUMBER_RE` states above `_EMPHASIS`. Both patterns were `\b...\b`, so
+# `_Yes_` read `missing`, and an emphasised negative beside a plain positive
+# read the positive: `Is a refund allowed? _No_.` -> True. Each term may now
+# carry up to three underscores on either side, and the run must end at a
+# non-word character, so `refund_allowed`, `allow_no_reply`, `is_enabled` and
+# `yes_no` still hold no term. With no underscore beside the term these are
+# the old patterns exactly.
+_BOOL_TRUE_RE = re.compile(
+    rf"(?<!\w){_EMPHASIS}(yes|true|allowed|permitted|enabled){_EMPHASIS}(?!\w)", re.IGNORECASE
+)
+_BOOL_FALSE_RE = re.compile(
+    rf"(?<!\w){_EMPHASIS}(no|false|not\s+allowed|refused|disabled|denied){_EMPHASIS}(?!\w)",
+    re.IGNORECASE,
+)
 
 # A negation cue immediately before a positive term. `_BOOL_FALSE_RE` spelled
 # out `not\s+allowed` — the negated form of exactly one of the five terms in
@@ -892,10 +923,9 @@ _BOOL_FALSE_RE = re.compile(r"\b(no|false|not\s+allowed|refused|disabled|denied)
 # eleven contractions with a straight apostrophe, so `aren’t allowed` and
 # `shouldn't be allowed` extracted True.
 #
-# `_ALNUM` is a letter or digit. `\w` also takes `_`, which in a model's answer is markdown
-# emphasis far more often than part of a word: under `\b`, `_not_ allowed` had
-# no cue at all and extracted True (#325).
-_ALNUM = r"[^\W_]"
+# `_ALNUM` (defined beside `_NUMBER_RE`) is a letter or digit. `\w` also takes `_`, which
+# in a model's answer is markdown emphasis far more often than part of a word: under `\b`,
+# `_not_ allowed` had no cue at all and extracted True (#325).
 _NEGATION_CUES = rf"(?:not|never|cannot|no|{_ALNUM}+n['\u2019\u02bc]t)"
 
 # What may sit between the cue, the fillers and the term (#325). It was bare
