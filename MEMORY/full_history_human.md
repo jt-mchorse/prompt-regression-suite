@@ -2994,3 +2994,31 @@ fail and 77 pass; the 77 are controls for rows that must not move.
 Extraction on ten 10,000-character adversarial strings took 0.3 to 2.9 ms
 before and 0.15 to 2.8 ms after. The committed regression demo
 regenerates unchanged. PR #331.
+
+## 2026-12-09 — An absolute `--out` or `update` target is written from a removed working directory (#334)
+
+Since #327, `_descriptor_alias` in `prompt_regression/io.py` called
+`os.getcwd()` for every write. In a process whose working directory has
+been removed that call raises `FileNotFoundError`, so `diff --out
+/abs/out.txt`, `validate --out`, `run --out` and `update --snapshot
+/abs/s.yml` all printed `error: failed to write …: [Errno 2] No such file
+or directory` and exited 2 with nothing written, although an absolute
+target does not depend on the working directory. The helper now reads the
+working directory only for a relative name, and when that read fails the
+name is simply not a descriptor alias and the ordinary write reports the
+problem. Two neighbours ended in a traceback and exit 1 for a relative
+path in the same situation, `update --snapshot s.yml` and `run
+--snapshots snaps`, because `Path.resolve()` sat outside their error
+guards; both now print `error:` and exit 2 as `diff` did.
+
+The code and the test file were left uncommitted by a session on
+2026-12-08 that was interrupted. This session reproduced the issue on
+main 6b3045e (macOS, Python 3.12), kept the change, renamed the
+relative-`--out` tests to say they are controls (they already passed
+before the fix), and added an assertion that a refused relative write
+leaves nothing behind. The suite went from 2179 passing (measured on Python 3.12) to 2211
+passing on Python 3.11 and 3.12. With `cli.py` and `io.py` put back to main, 21 of the 32
+new tests fail and 11 pass; the 11 are controls. Each command-line test
+runs a child process that removes its own working directory, so the test
+process never changes directory. No Linux host was available locally, so
+CI is the first Linux run of these tests. PR #336.

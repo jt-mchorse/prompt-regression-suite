@@ -402,8 +402,23 @@ def _descriptor_alias(path: Path) -> int | None:
     before ``int`` sees them, because ``int`` refuses a string of more than
     4300 digits with a ``ValueError``; a number cut that way is still too large
     to be a descriptor, so ``_write_descriptor`` refuses it like any other.
+
+    The working directory is read only to anchor a RELATIVE name (#334).
+    ``os.getcwd()`` raises ``FileNotFoundError`` in a process whose working
+    directory has been removed, on Linux and macOS alike, and it used to be
+    called for every path: ``--out /abs/out.txt`` and ``update --snapshot
+    /abs/s.yml`` failed with ``[Errno 2] No such file or directory`` and exit
+    2 from such a process, although an absolute target does not depend on the
+    working directory and ``Path.write_text`` writes it. When the directory
+    cannot be read for a relative name, the name is not recognised as an alias
+    and the ordinary write reports what is wrong with it.
     """
-    current = os.path.join(os.getcwd(), os.fspath(path))
+    current = os.fspath(path)
+    if not os.path.isabs(current):
+        try:
+            current = os.path.join(os.getcwd(), current)
+        except OSError:
+            return None
     for _ in range(_MAX_LINK_HOPS):
         head, name = os.path.split(current)
         located = os.path.join(os.path.realpath(head), name)
