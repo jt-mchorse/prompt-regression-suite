@@ -3401,3 +3401,23 @@ context_for_next_session:
   - "A_SLOT_FAILS_THE_DIFF_ONLY_WHEN_MISSING_so_the_range_half_changes_a_value_but_cannot_change_a_verdict"
 followups: []
 ---
+
+---
+session: 2026-12-09T08:22Z
+issue: 334
+branch: session/2026-12-08-0822-issue-334
+focus: descriptor_alias_CALLED_os_getcwd_FOR_EVERY_PATH_SO_EVERY_out_AND_update_WRITE_FAILED_EXIT_2_FROM_A_REMOVED_WORKING_DIRECTORY_EVEN_FOR_AN_ABSOLUTE_TARGET_NOW_READ_ONLY_FOR_A_RELATIVE_NAME
+phase: shipped
+delta:
+  files_changed: 3
+  tests_added: 32
+  suite: "2179 passed on 3.12 on main 6b3045e -> 2211 passed on 3.11 and on 3.12 (macOS); ruff check, ruff format --check, mypy clean"
+decisions_made: []
+measured: "main 6b3045e, macOS 3.12, shell whose working directory was removed, before -> after. diff --out /abs/out.txt: 'error: failed to write /abs/out.txt: [Errno 2] No such file or directory' exit 2 nothing written -> written, exit 0. update --snapshot /abs/s.yml --force: 'error: failed to write' exit 2 -> rewritten, exit 0. update --snapshot s.yml --force: FileNotFoundError traceback exit 1 -> 'error: could not load snapshot s.yml' exit 2. diff without --out: exit 0 both. Revert probe with cli.py and io.py put back to main: 21 of 32 new cases red, 11 green controls. Code and tests were left uncommitted by the interrupted 12-08 session; this session reproduced, labelled the already-green relative --out arms as controls, added a nothing-written assertion, ran the gates. Linux not run locally (no Docker daemon); CI is the first Linux run."
+context_for_next_session:
+  - "descriptor_alias_READS_os_getcwd_ONLY_WHEN_THE_PATH_IS_NOT_ABSOLUTE_and_RETURNS_None_WHEN_THAT_READ_RAISES_OSError_the_ordinary_write_then_fails_in_realpath_with_the_same_ENOENT"
+  - "update_and_run_NOW_HAVE_Path_resolve_INSIDE_THEIR_error_exit_2_GUARDS_as_diff_already_did_these_are_the_only_three_resolve_calls_in_the_package"
+  - "A_RELATIVE_out_FROM_A_REMOVED_DIRECTORY_WAS_ALREADY_error_exit_2_BEFORE_THE_FIX_the_test_control_arms_pin_that_it_stays_so"
+  - "THE_DELETED_CWD_TESTS_RUN_A_CHILD_THAT_REMOVES_ITS_OWN_WORKING_DIRECTORY_the_pytest_process_never_changes_directory_and_no_arm_is_skipped_on_Linux"
+followups: []
+---
