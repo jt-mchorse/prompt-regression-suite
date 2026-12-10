@@ -3108,3 +3108,27 @@ multiplication mark or an exponent sign. The suite is 2417 passing on Python
 3.11 and 3.12, 57 of them new. With only `diff.py` put back to main, 16 of
 the 57 fail and 41 pass; the 41 are controls. The committed regression demo
 regenerates unchanged. Linux was not run locally.
+
+## 2026-12-10 — A symlink-loop snapshot path is an error line, not a traceback (#340)
+
+On Python 3.11 and 3.12, `prompt-snap run --snapshots`, `update --snapshot`
+and `diff --snapshot` ended in a `RuntimeError` traceback at exit 1 when the
+path was a symlink loop (`ln -s b a; ln -s a b`). Exit 1 is the code for
+"regressions found". Before Python 3.13, `Path.resolve()` raises
+`RuntimeError` on a loop, and the three call sites only caught `OSError`.
+On Python 3.13 and later the same commands already exited 2.
+
+The three calls now go through one helper that falls back to the absolute,
+unresolved path when `resolve()` raises `RuntimeError`, which is what newer
+Pythons do. The check or read that follows then reports the path with the
+usual `error:` line at exit 2. An `OSError` from `resolve()` still reaches
+the existing guards.
+
+19 new test cases. Some use a real loop, which can only fail against the
+old code on 3.11 and 3.12; four others make `Path.resolve` raise the way
+3.11 does, so they fail against the old code on any interpreter. With
+`cli.py` reverted, 14 of 19 fail on Python 3.11 and 7 on 3.14. The suite is
+2379 passed on Python 3.11 and 3.12.
+
+The issue was found and filed in this session by running the probe from
+embedding-model-shootout#285 against the other repos. PR #341.
