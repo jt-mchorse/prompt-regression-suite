@@ -491,6 +491,27 @@ class SlotDelta:
 #     `x=-5` and `5% -10%` (a space) still read the negative. Currency marks
 #     and the ASCII `"` inch mark are not in the set.
 #
+# Each of those three lists was written by hand and missed members of its own
+# class (#335), so one number read differently by spelling, status `ok`:
+# `1e<U+FE62>16 days` (small plus) -> 16 where the fullwidth plus was missing;
+# `5<U+066A>-10<U+066A> days` (Arabic percent) -> -10 where `5%-10%` read 5;
+# and `6.02 <U+00B7> 10^23 days` (a spaced middle dot), and the same with
+# U+2022 (bullet) or U+2715 (multiplication X), -> 6.02 where the U+22C5 dot
+# operator was missing. The lists are now populations read
+# from the Unicode database, and tests/test_slot_number_mark_classes.py scans
+# every codepoint and fails on a member that is absent:
+#   - `_EXP_SIGN`: every character whose NFKC form is `+`, plus U+2212.
+#   - the percent signs in `_NOT_SIGN_AFTER`: every `Po` character whose name
+#     ends in `PERCENT SIGN`. NFKC cannot find U+066A; it has no decomposition.
+#   - `_TIMES`: the four marks the guard already had, the three #335 names
+#     (U+00B7, U+2022, U+2715), and every character whose NFKC form is one of
+#     those seven. U+00B7 glued between digits was already refused as a
+#     `_NUM_SEP` mark; it is the spaced form that this adds.
+# Not decided, and reading as before: closing quotation marks (U+00BB: -10),
+# the Arabic-Indic per mille and per ten thousand signs, superscript and
+# subscript minus, and multiplication operators outside those seven (U+2716,
+# U+2217, U+2A2F).
+#
 # An underscore at a word edge is markdown emphasis, not part of the number
 # (#333). `\w` takes `_`, so both guards refused `_14_`: `The window is _14_
 # days.` read `missing` while `**14**` read 14, and with a second number in the
@@ -505,9 +526,13 @@ class SlotDelta:
 # see the characters as written.
 _ALNUM = r"[^\W_]"  # a letter or digit: `\w` without `_`
 _EMPHASIS = r"_{0,3}"  # the underscore run of markdown emphasis, either side of a word
-_EXP_SIGN = "+\uff0b\u2212"  # plus, fullwidth plus, minus sign
+_EXP_SIGN = (
+    "+\uff0b\ufe62\u207a\u208a\ufb29"  # every character whose NFKC form is `+`
+    "\u2212"  # minus sign
+)
 _NOT_SIGN_AFTER = (
-    "%\uff05\ufe6a\u2030\u2031"  # percent (fullwidth, small), per mille, per ten thousand
+    "%\uff05\ufe6a\u066a"  # every Po character named `... PERCENT SIGN`
+    "\u2030\u2031"  # per mille, per ten thousand
     "\u00b0\u2032\u2033\u2034\u2057"  # degree; prime, double, triple, quadruple
     ")\\]}\uff09\uff3d\uff5d"  # closing brackets, ASCII and fullwidth
 )
@@ -529,6 +554,14 @@ _NUM_SEP = (
     "\u00a0\u202f"  # no-break and narrow no-break space: fr/ru/pl group marks
     "\u2009\u2007"  # thin space (SI group mark) and figure space (made for digits)
 )
+# A multiplication mark between a mantissa and `10^`: the seven marks below and
+# every character whose NFKC form is one of them.
+_TIMES = (
+    "\u00d7\u2715"  # multiplication sign, multiplication X
+    "*\uff0a\ufe61"  # asterisk: ASCII, fullwidth, small
+    "\u22c5\u2219\u2022"  # dot operator, bullet operator, bullet
+    "\u00b7\u0387"  # middle dot, and Greek ano teleia, which NFKC folds to it
+)
 # What a number may not start straight after: a letter, a digit, a `.` or a dash.
 _NO_START = rf"(?:{_ALNUM}|[.{_DASH}-])"
 _NUMBER_RE = re.compile(
@@ -538,7 +571,7 @@ _NUMBER_RE = re.compile(
     rf"(?:(?<![{_NOT_SIGN_AFTER}])-)?"
     r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
     rf"(?!_{{0,3}}{_ALNUM}|____|\.\d|[{_NUM_SEP}]\d|\.[eE][{_EXP_SIGN}{_DASH}-]?\d|\^[{_EXP_SIGN}{_DASH}-]?\.?\d"
-    rf"|\s*[\u00d7*\u22c5\u2219]\s*10\^|\s*[xX]\s*10\^[{_EXP_SIGN}{_DASH}-]?\d)"
+    rf"|\s*[{_TIMES}]\s*10\^|\s*[xX]\s*10\^[{_EXP_SIGN}{_DASH}-]?\d)"
 )
 _INTEGER_RE = _NUMBER_RE
 # A single-quoted span opens after a non-word character and closes before one
