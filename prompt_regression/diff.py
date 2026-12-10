@@ -929,9 +929,8 @@ def _sentence_around(text: str, idx: int) -> str:
 # non-word character, so `refund_allowed`, `allow_no_reply`, `is_enabled` and
 # `yes_no` still hold no term. With no underscore beside the term these are
 # the old patterns exactly.
-_BOOL_TRUE_RE = re.compile(
-    rf"(?<!\w){_EMPHASIS}(yes|true|allowed|permitted|enabled){_EMPHASIS}(?!\w)", re.IGNORECASE
-)
+_TRUE_TERMS = "yes|true|allowed|permitted|enabled"
+_BOOL_TRUE_RE = re.compile(rf"(?<!\w){_EMPHASIS}({_TRUE_TERMS}){_EMPHASIS}(?!\w)", re.IGNORECASE)
 _BOOL_FALSE_RE = re.compile(
     rf"(?<!\w){_EMPHASIS}(no|false|not\s+allowed|refused|disabled|denied){_EMPHASIS}(?!\w)",
     re.IGNORECASE,
@@ -996,9 +995,55 @@ _FILLER = rf"(?:{_FILLER_WORD}|\({_FILLER_WORD}\)|\[{_FILLER_WORD}\])"
 _NEGATED_TRUE_RE = re.compile(
     rf"(?<!{_ALNUM}){_NEGATION_CUES}(?!{_ALNUM})"
     rf"(?:{_GAP}{_FILLER}){{0,2}}{_GAP}"
-    rf"(yes|true|allowed|permitted|enabled)(?!{_ALNUM})",
+    rf"({_TRUE_TERMS})(?!{_ALNUM})",
     re.IGNORECASE,
 )
+
+# `_NEGATED_TRUE_RE.search` was quadratic on a long run of cues joined by
+# underscores (#338): `"___no" * 12000` took 3 s. Nothing backtracks. A cue
+# with more of the run after it has one way on: the underscores are the gap,
+# and `_FILLER_WORD`, being atomic, reads the rest of the run to its end. That
+# is one pass, and it fails once -- but `search` then starts again at the next
+# cue and reads the rest of the same run again, for every cue in it.
+#
+# Every one of those cues arrives at the same place, the end of the run, with
+# the same pattern left to match. So once one of them has failed, a later cue
+# of the run can match in only one way, which does not read the run: a term
+# glued straight to it (`no_allowed`). `_search_negated_true` tries the
+# pattern, unchanged, at each place a cue starts, in order, and skips a start
+# that this proves cannot match. What it returns is what `search` returns;
+# tests/test_boolean_negation_linear.py runs the two side by side.
+_CUE_START_RE = re.compile(
+    rf"(?<!{_ALNUM})(?={_NEGATION_CUES}(?!{_ALNUM}))", re.IGNORECASE
+)  # zero-width: every position where `_NEGATED_TRUE_RE` can begin
+_CUE_IN_RUN_RE = re.compile(
+    rf"{_NEGATION_CUES}(?!{_ALNUM})_+(?={_ALNUM})", re.IGNORECASE
+)  # a cue with more of its run after it; ends where the filler word would start
+_CUE_GLUED_TERM_RE = re.compile(
+    rf"{_NEGATION_CUES}(?!{_ALNUM})_+(?:{_TRUE_TERMS})(?!{_ALNUM})", re.IGNORECASE
+)
+_FILLER_WORD_RE = re.compile(_FILLER_WORD)
+
+
+def _search_negated_true(text: str) -> re.Match[str] | None:
+    """``_NEGATED_TRUE_RE.search(text)``, without reading a run again for each cue in it."""
+    # [dead_from, dead_to): the part of an underscore-joined run after a cue
+    # that failed. Nothing that matches can follow the end of that run.
+    dead_from = dead_to = 0
+    for cue_start in _CUE_START_RE.finditer(text):
+        start = cue_start.start()
+        in_run = _CUE_IN_RUN_RE.match(text, start)
+        dead = in_run is not None and dead_from <= start and in_run.end() < dead_to
+        if dead and _CUE_GLUED_TERM_RE.match(text, start) is None:
+            continue
+        found = _NEGATED_TRUE_RE.match(text, start)
+        if found is not None:
+            return found
+        if in_run is not None:
+            rest = _FILLER_WORD_RE.match(text, in_run.end())
+            if rest is not None:
+                dead_from, dead_to = in_run.end(), rest.end()
+    return None
 
 
 def _extract_boolean(lowered: str) -> bool | None:
@@ -1013,7 +1058,7 @@ def _extract_boolean(lowered: str) -> bool | None:
     # as "allowed" — the phrasings are much rarer, and changing them would
     # alter existing behaviour rather than repair a stated invariant. Filed as
     # a question on #142 rather than decided silently here.
-    if _NEGATED_TRUE_RE.search(lowered) or _BOOL_FALSE_RE.search(lowered):
+    if _search_negated_true(lowered) or _BOOL_FALSE_RE.search(lowered):
         return False
     if _BOOL_TRUE_RE.search(lowered):
         return True
