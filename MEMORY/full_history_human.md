@@ -3132,3 +3132,49 @@ old code on 3.11 and 3.12; four others make `Path.resolve` raise the way
 
 The issue was found and filed in this session by running the probe from
 embedding-model-shootout#285 against the other repos. PR #341.
+
+## 2026-12-10 — The negation search no longer slows down quadratically on a run of `___no` (#338)
+
+`_NEGATED_TRUE_RE` in `prompt_regression/diff.py` finds a negation cue
+followed, within two filler words, by a positive term. On a long run of cues
+joined by underscores with no term after it, the search took time that grew
+with the square of the length: on main 40d5e78 with Python 3.12,
+`"___no" * n` took 188 ms at 15,000 characters, 737 ms at 30,000, 2,966 ms
+at 60,000 and 12,000 ms at 120,000.
+
+Nothing in the pattern backtracks. A cue with more of its run after it has
+one way forward: the underscores are the gap, and the filler word, which is
+an atomic group, reads the rest of the run to its end and then fails once.
+The search then starts again at the next cue and reads the rest of the same
+run again. At 30,000 characters one attempt from the first cue took 0.27 ms
+and 6,000 attempts took 796 ms, which is the whole 764 ms of the search.
+The pre-check the issue suggests (no positive term anywhere means no match)
+would not have been enough, because the same run followed by `. allowed`
+still took 781 ms.
+
+The pattern is unchanged. A new function, `_search_negated_true`, tries it
+at each place a cue starts, in order, and skips a start that an earlier
+failure has ruled out: every cue of a run that has more of the run after it
+arrives at the same end of the run, so once one has failed, a later one can
+only match a term glued directly to it, such as `no_allowed`, and that is a
+short check. `_extract_boolean` calls the function instead of the pattern's
+own search. The same four sizes now take 2.9, 5.5, 12.0 and 22.5 ms. An
+ordinary 1,880-character text with cues and no match went from 105 to 156
+microseconds, because the loop over cue starts is now in Python.
+
+The new test file keeps the old pattern as a string and compares it with
+the new search, by match span and groups, over 23 repeated shapes with
+different beginnings and endings, 50 ordinary sentences and 20,000 seeded
+random strings. Outside the suite the two agreed on 1,118,480 exhaustive
+strings and 1,500,000 random ones. The scaling is pinned by counting how
+many times the full pattern is tried, through a stand-in for the compiled
+pattern: at most twice for one run however many cues it holds, and at most
+twice per run across the corpus. No test reads a clock.
+
+The suite is 2464 passing on Python 3.11 and 3.12, 104 of them new. With
+only `diff.py` put back to main, 94 of the 104 fail and 10 pass; 78 of the
+94 fail because the function does not exist, and 16 fail on the attempt
+count. Three wrong versions of the fix were built and run: skipping without
+the glued-term check failed 13 tests, testing only the cue's start against
+the failed run failed 4, and the issue's pre-check failed 3. Linux was not
+run locally.
