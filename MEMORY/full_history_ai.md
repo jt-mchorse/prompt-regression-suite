@@ -3468,3 +3468,24 @@ context_for_next_session:
   - "THE_SCAN_TESTS_DERIVE_EACH_POPULATION_FROM_unicodedata_ON_THE_RUNNING_INTERPRETER_all_members_predate_Unicode_14_so_3_11_and_3_12_agree"
 followups: []
 ---
+
+---
+session: 2026-12-10T08:41Z
+issue: 340
+branch: session/2026-12-10-0839-issue-340
+focus: RUN_UPDATE_AND_DIFF_ON_A_SYMLINK_LOOP_PATH_WERE_A_RUNTIMEERROR_TRACEBACK_AT_EXIT_1_ON_PYTHON_3_11_AND_3_12_NOW_ERROR_PLUS_EXIT_2_THROUGH_ONE_LOOP_SAFE_RESOLVE_HELPER
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 19
+  suite: "2379 passed on py3.11.14 and py3.12.12, fresh venvs from pip install -e .[dev], re-run after the commit; main 40d5e78 is 2360; ruff check + format + mypy clean"
+decisions_made: []
+measured: "main 40d5e78, macOS, ln -s b a; ln -s a b. py3.11.14: run --snapshots a, update --snapshot a --canonical x --force and diff --snapshot a --candidate x each end in RuntimeError 'Symlink loop from' at exit 1; py3.14.7 prints one error: line and exits 2 for all three. After, py3.11.14: 'error: snapshots dir not found' exit 2 for run, 'error: could not load snapshot ... [Errno 62]' exit 2 for update and diff. Revert probe (cli.py from origin/main, tests kept, pycache cleared): py3.11 14 red 5 green, py3.14 7 red 12 green; the 5 green on both are the test_control cases. PR #341."
+context_for_next_session:
+  - "cli__resolved_IS_THE_ONE_RESOLVE_FOR_A_USER_SUPPLIED_PATH_IT_CATCHES_ONLY_RuntimeError_AND_FALLS_BACK_TO_os_path_abspath_WHICH_IS_WHAT_PYTHON_3_13_PLUS_DOES_ANYWAY"
+  - "AN_OSError_FROM_resolve_STILL_REACHES_THE_CALLERS_GUARDS_334_and_StatsError_IS_A_RuntimeError_SUBCLASS_SO_NEVER_WIDEN_THE_CATCH_BEYOND_THE_resolve_CALL"
+  - "A_REAL_LOOP_ARM_IS_GREEN_AGAINST_UNFIXED_CODE_ON_3_13_PLUS_so_four_arms_replace_Path_resolve_with_one_that_raises_like_3_11"
+  - "FOUND_BY_RUNNING_embedding_model_shootout_285s_PROBE_ON_THE_OTHER_REPOS_lco_rag_csl_async_have_no_resolve_on_a_user_path_vsas_cost_table_is_clean"
+  - "NOT_VERIFIED_linux_locally"
+followups: []
+---

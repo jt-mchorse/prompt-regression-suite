@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
@@ -345,12 +346,34 @@ def _row_for(path: Path, snap: Snapshot, result: DiffResult) -> dict:
     }
 
 
+def _resolved(path: str) -> Path:
+    """`Path(path).resolve()`, or the absolute path unresolved when it is a symlink loop (#340).
+
+    Before Python 3.13 a non-strict `Path.resolve()` raises `RuntimeError` on
+    a symlink loop; 3.13 and later return the path and leave the loop to
+    whatever reads it. The callers guard this call with `except OSError`, so
+    on 3.11 and 3.12 `run --snapshots <loop>`, `update --snapshot <loop>` and
+    `diff --snapshot <loop>` ended in a traceback at exit 1, the "regressions
+    found" code. Falling back to the unresolved absolute path gives every
+    interpreter the newer behaviour: the `is_dir()` check or the read that
+    follows reports the path, at exit 2.
+
+    Only the `RuntimeError` from `resolve()` itself is caught here. An
+    `OSError` (the working directory was removed, #334) still propagates to
+    the caller's guard, from `resolve()` or from `abspath`.
+    """
+    try:
+        return Path(path).resolve()
+    except RuntimeError:
+        return Path(os.path.abspath(path))
+
+
 def _run_command(args: argparse.Namespace) -> int:
     # `resolve()` reads the working directory for a relative path and raises
     # `FileNotFoundError` when that directory has been removed (#334): an
     # operator input error like the missing directory below, not a traceback.
     try:
-        snapshots_dir = Path(args.snapshots).resolve()
+        snapshots_dir = _resolved(args.snapshots)
     except OSError as e:
         _eprint(f"error: snapshots dir not found: {args.snapshots}: {e}")
         return 2
@@ -775,7 +798,7 @@ def _update_command(args: argparse.Namespace) -> int:
     # path it raises `FileNotFoundError` when the working directory has been
     # removed (#334).
     try:
-        snapshot_path = Path(args.snapshot).resolve()
+        snapshot_path = _resolved(args.snapshot)
         snap = load_snapshot(snapshot_path)
     except (OSError, UnicodeDecodeError, SnapshotValidationError, yaml.YAMLError) as e:
         _eprint(f"error: could not load snapshot {args.snapshot}: {e}")
@@ -912,7 +935,7 @@ def _diff_command(args: argparse.Namespace) -> int:
     # code). `run` got this guard in #99; `diff` reads through the same
     # `load_snapshot` seam and already honors exit 2 for its other inputs below.
     try:
-        snap = load_snapshot(Path(args.snapshot).resolve())
+        snap = load_snapshot(_resolved(args.snapshot))
     except (OSError, UnicodeDecodeError, SnapshotValidationError, yaml.YAMLError) as e:
         _eprint(f"error: could not load snapshot {args.snapshot}: {e}")
         return 2
