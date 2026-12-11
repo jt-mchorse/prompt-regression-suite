@@ -3446,3 +3446,25 @@ context_for_next_session:
   - "FULL_SUITE_RUNS_FROM_TWO_AGENTS_COLLIDE_ON_tmp_pytest_of_user_pytest_current_pass_basetemp"
 followups: []
 ---
+
+---
+session: 2026-12-10T08:28Z
+issue: 335
+branch: session/2026-12-10-0822-issue-335
+focus: THREE_HAND_WRITTEN_LISTS_IN_NUMBER_RE_MISSED_MEMBERS_OF_THEIR_CLASS_SMALL_PLUS_ARABIC_PERCENT_AND_A_SPACED_MIDDLE_DOT_BULLET_OR_MULTIPLICATION_X_BEFORE_10_CARET_NOW_EACH_LIST_IS_A_POPULATION_DERIVED_FROM_unicodedata_AND_A_TEST_SCANS_EVERY_CODEPOINT
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 57
+  suite: "2417 passed on 3.11 and on 3.12 (macOS), 57 of them new; ruff check, ruff format --check, mypy clean"
+decisions_made: []
+measured: "main 40d5e78, macOS 3.11, number slot 'Number of days', before -> after: '6.02 <U+00B7> 10^23 days', '6.02 <U+2022> 10^23 days', '6.02 <U+2715> 10^23 days' 6.02 -> missing; '5<U+066A>-10<U+066A> days' -10.0 -> 5.0; '1e<U+FE62>16 days' 16.0 -> missing. Also moved by the derivation rule: '1e<U+207A>16', '1e<U+208A>16', '1e<U+FB29>16' -> missing; '6.02 <U+FF0A> 10^23', '6.02 <U+FE61> 10^23', '6.02 <U+0387> 10^23' -> missing; '<U+066A>-10 days' -> missing. A scan of every S and P codepoint (8,560 on 3.11, 8,612 on 3.12) in '6.02 {c} 10^23 days' is missing for exactly the ten marks; before the fix for four. Revert probe (diff.py restored to main, pycache cleared): 16 of 57 red, 41 green controls. render_regression_demo.py --no-screenshot leaves the tree unchanged. Linux not run locally."
+context_for_next_session:
+  - "_EXP_SIGN_IS_EVERY_CHARACTER_WHOSE_NFKC_FORM_IS_PLUS_six_codepoints_AND_U_2212_unchanged"
+  - "THE_PERCENT_SIGNS_IN_NOT_SIGN_AFTER_ARE_EVERY_Po_CHARACTER_WHOSE_NAME_ENDS_IN_PERCENT_SIGN_because_NFKC_cannot_reach_U_066A_it_has_no_decomposition"
+  - "_TIMES_IS_A_NEW_CONSTANT_seven_base_marks_U_00D7_asterisk_U_22C5_U_2219_U_00B7_U_2022_U_2715_AND_EVERY_CHARACTER_WHOSE_NFKC_FORM_IS_ONE_OF_THEM_which_adds_U_FF0A_U_FE61_U_0387"
+  - "U_0387_GREEK_ANO_TELEIA_IS_IN_TIMES_BY_THE_NFKC_RULE_BUT_DELIBERATELY_OUT_OF_NUM_SEP_since_319_the_two_lists_disagree_on_it"
+  - "NOT_DECIDED_AND_PINNED_AS_THEY_READ_closing_quotation_marks_U_00BB_minus_10_AND_U_0609_U_060A_AND_superscript_subscript_minus_U_207B_U_208B_AND_U_2716_U_2217_U_22C6_U_2A2F_U_30FB"
+  - "THE_SCAN_TESTS_DERIVE_EACH_POPULATION_FROM_unicodedata_ON_THE_RUNNING_INTERPRETER_all_members_predate_Unicode_14_so_3_11_and_3_12_agree"
+followups: []
+---

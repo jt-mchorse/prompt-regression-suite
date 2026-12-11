@@ -3066,3 +3066,45 @@ same result on 200,000 random strings without an underscore and on the
 2,792 test-suite string literals without one. Seven adversarial strings of
 6,000 to 12,000 characters took 0.7 to 1.0 ms before and 1.2 to 9.9 ms
 after. The committed regression demo regenerates unchanged. PR #337.
+
+## 2026-12-10 — The exponent-sign, percent and multiplication-mark lists cover their Unicode class (#335)
+
+The number pattern in `prompt_regression/diff.py` carries three short lists
+of characters: the signs that may follow the `e` of an exponent, the marks
+after which a hyphen is a range and not a minus sign, and the multiplication
+marks that may stand between a mantissa and `10^`. Each was written by hand
+and each missed members of its own class, so one number read differently
+depending on how it was typed. On main 40d5e78, with a number slot described
+as "Number of days", `6.02 · 10^23 days` with a spaced middle dot (U+00B7), a
+bullet (U+2022) or a multiplication X (U+2715) read 6.02, where the dot
+operator form was missing; `5٪-10٪ days` with the Arabic percent sign
+(U+066A) read -10, where `5%-10%` read 5; and `1e﹢16 days` with the small
+plus sign (U+FE62) read 16, where the fullwidth plus was missing.
+
+The lists are now populations taken from the Unicode database rather than
+from memory. The exponent signs are every character whose NFKC form is `+`,
+which adds the small, superscript and subscript plus signs and the Hebrew
+alternative plus sign. The percent signs are every punctuation character
+whose name ends in `PERCENT SIGN`; the NFKC rule cannot find the Arabic
+sign, because it has no decomposition. The multiplication marks are the four
+the guard already had, the three the issue names, and every character whose
+NFKC form is one of those seven, which adds the fullwidth and small
+asterisks and the Greek ano teleia. The five rows above now read missing,
+missing, missing, 5 and missing.
+
+The issue leaves open how far each class goes, and this change takes the
+narrowest reading it states. Closing quotation marks (`5»-10` reads -10),
+the Arabic-Indic per mille and per ten thousand signs, the superscript and
+subscript minus signs, and other multiplication operators such as the heavy
+multiplication X are not decided and are pinned in the tests as they read
+today. The Greek ano teleia is now a multiplication mark before `10^` while
+#319 deliberately kept it out of the digit-separator list; the two lists
+follow different rules on it.
+
+The new test file derives each population again from `unicodedata` on the
+running interpreter and compares it with the list, and scans every symbol
+and punctuation codepoint to check that no other mark is treated as a
+multiplication mark or an exponent sign. The suite is 2417 passing on Python
+3.11 and 3.12, 57 of them new. With only `diff.py` put back to main, 16 of
+the 57 fail and 41 pass; the 41 are controls. The committed regression demo
+regenerates unchanged. Linux was not run locally.
