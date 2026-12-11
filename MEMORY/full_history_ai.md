@@ -3489,3 +3489,27 @@ context_for_next_session:
   - "NOT_VERIFIED_linux_locally"
 followups: []
 ---
+
+---
+session: 2026-12-10T08:43Z
+issue: 338
+branch: session/2026-12-10-0829-issue-338
+focus: NEGATED_TRUE_RE_SEARCH_WAS_QUADRATIC_ON_A_RUN_OF_CUES_JOINED_BY_UNDERSCORES_BECAUSE_THE_ATOMIC_FILLER_WORD_READ_THE_REST_OF_THE_RUN_ONCE_PER_CUE_NOW_search_negated_true_TRIES_THE_UNCHANGED_PATTERN_AT_EACH_CUE_START_AND_SKIPS_LATER_CUES_OF_A_RUN_THAT_ALREADY_FAILED
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 104
+  suite: "2464 passed on 3.11 and on 3.12 (macOS), 104 of them new; ruff check, ruff format --check, mypy clean"
+decisions_made: []
+measured: "main 40d5e78 vs branch, macOS 3.12, search on '___no' x n: 15,000 chars 188.4 ms -> 2.94 ms; 30,000 736.8 -> 5.50; 60,000 2965.6 -> 12.04; 120,000 12000.4 -> 22.49. On 3.11: 227.1 -> 3.42, 854.4 -> 5.86, 3457.8 -> 11.69, 13731.1 -> 26.10. Cause at 30,000 chars: one anchored attempt at the first cue 0.27 ms, 6,000 anchored attempts 796 ms, the search 764 ms; the filler word from the first cue ended at character 30,000. Ordinary 1,880-char text with cues and no match: 104.7 us -> 155.5 us. Offline, main's pattern and the new search gave the same span and groups on 1,118,480 exhaustive token strings and 1,500,000 seeded random ones. 22 repeated shapes at 30,000 and 120,000 chars after the fix: time ratio 3.8 to 4.7. Revert probe (diff.py restored to main, pycache cleared): 94 of 104 red (78 because the function is absent, 16 on the attempt count), 10 green controls. Wrong neighbours built and run: skip without the glued-term check 13 red; dead zone tested on the cue start only 4 red; the issue's pre-check (no term means no match, else plain search) 3 red. Linux not run locally."
+context_for_next_session:
+  - "THE_PATTERN_STRING_IS_BYTE_IDENTICAL_and_the_test_keeps_it_as_OLD_PATTERN_any_edit_to_NEGATED_TRUE_RE_now_fails_test_the_pattern_is_unchanged_and_must_update_that_constant_deliberately"
+  - "_extract_boolean_CALLS_search_negated_true_NOT_NEGATED_TRUE_RE_search_it_is_the_only_caller"
+  - "THE_SKIP_RULE_a_cue_followed_by_underscores_and_a_letter_reaches_the_end_of_its_run_through_the_atomic_filler_word_so_after_one_such_cue_fails_a_later_one_in_the_same_run_can_match_only_a_term_glued_to_it"
+  - "THE_DEAD_ZONE_TEST_USES_THE_END_OF_CUE_IN_RUN_NOT_THE_CUE_START_because_a_contraction_leaves_the_run_at_its_apostrophe_testing_the_start_alone_went_4_red"
+  - "_TRUE_TERMS_IS_NOW_ONE_CONSTANT_SHARED_BY_BOOL_TRUE_RE_NEGATED_TRUE_RE_AND_CUE_GLUED_TERM_RE"
+  - "THE_SCALING_IS_PINNED_BY_COUNTING_FULL_PATTERN_ATTEMPTS_THROUGH_A_PROXY_at_most_two_per_word_character_run_NO_TEST_READS_A_CLOCK"
+  - "A_SIMPLER_VARIANT_THAT_MARKS_THE_RUN_AFTER_ANY_FAILED_START_ALSO_PASSED_ALL_104_it_is_equivalent_not_wrong"
+  - "THE_Write_TOOL_DECODED_BACKSLASH_u_ESCAPES_INTO_RAW_CHARACTERS_IN_THE_TEST_FILE_check_grep_for_non_ASCII_after_writing"
+followups: []
+---
