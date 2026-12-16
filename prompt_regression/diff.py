@@ -165,8 +165,9 @@ HASH_EMBEDDING_DIM = 128
 class HashEmbedder:
     """Deterministic hash-based embedder. Dep-free, hermetic.
 
-    Matches the snapshot's stored embedding-model name `hash-embedder-128d-v1`
-    so test fixtures don't trip the embedder-model-mismatch refusal (D-006).
+    Its `model_name` (`hash-embedder-128d-ngram2` for the default `ngram=2`) is
+    the embedding-model name a snapshot stores, so test fixtures don't trip the
+    embedder-model-mismatch refusal (D-006).
 
     Bag-of-token-n-grams projected into 128 dims via SHA-256 hashing of each
     n-gram; L2-normalized. Production callers BYO via the Protocol — Cohere /
@@ -833,8 +834,6 @@ _UNSPACED = (
     "\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003ffff"  # ideographs
 )
 _UNSPACED_CHAR = re.compile(f"[{_UNSPACED}]")
-# A word character that is not in an unspaced script.
-_SPACED_WORD = f"[^\\W{_UNSPACED}]"
 
 
 def _is_keyword(word: str) -> bool:
@@ -852,12 +851,39 @@ def _is_keyword(word: str) -> bool:
     return len(word) > 3
 
 
+# A keyword's spaced-script edge (#343). Both edges refused any word character
+# outside the unspaced scripts, and `\w` takes `_`, so a keyword in underscore
+# emphasis was never found: `You are on the _Pro plan_.` read `missing` for a
+# string slot where `*Pro plan*` read, and a number slot whose hint was the
+# emphasised word (`_14.5 days_`) fell through to the next hint or to the
+# first number in the text. #337 gave
+# numbers and yes/no words the rule stated above `_EMPHASIS`, and this is the
+# same rule: a run of one to three underscores at the edge is looked through,
+# and the keyword is refused only for what lies beyond it. A letter or digit
+# beyond the run still joins the word, so `plan_b`, `my_plan` and `plan_name`
+# are not `plan`, and four or more underscores (a fill-in blank) are not
+# emphasis. With no underscore beside the keyword both guards accept and
+# refuse what the old ones did.
+#
+# Beyond the run an unspaced-script character joins too (`_ALNUM`, not
+# `_SPACED_ALNUM`): `プラン_plan` did not match before and does not now. The
+# lookbehinds are fixed-width, one per run length, as in `_NUMBER_RE`; there is
+# no unbounded repeat, so a search is linear in the text.
+_SPACED_ALNUM = f"[^\\W_{_UNSPACED}]"
+_KEYWORD_START = f"(?<!{_SPACED_ALNUM})(?<!{_ALNUM}_)(?<!{_ALNUM}__)(?<!{_ALNUM}___)(?<!____)"
+_KEYWORD_END = f"(?!{_SPACED_ALNUM}|_{{1,3}}{_ALNUM}|____)"
+
+
 def _keyword_pattern(kw: str) -> str:
-    """`kw` as a word, bounded only on its spaced-script edges (#298, #302)."""
-    head = "" if _UNSPACED_CHAR.match(kw[0]) else f"(?<!{_SPACED_WORD})"
+    """`kw` as a word, bounded only on its spaced-script edges (#298, #302).
+
+    An underscore run of one to three at such an edge is markdown emphasis and
+    is looked through (#343); see `_KEYWORD_START`.
+    """
+    head = "" if _UNSPACED_CHAR.match(kw[0]) else _KEYWORD_START
     if _UNSPACED_CHAR.match(kw[-1]):
         return head + re.escape(kw)
-    return head + re.escape(kw) + f"s?(?!{_SPACED_WORD})"
+    return head + re.escape(kw) + f"s?{_KEYWORD_END}"
 
 
 def _extract_string(text: str, hint: str, name: str) -> str | None:
