@@ -3513,3 +3513,26 @@ context_for_next_session:
   - "THE_Write_TOOL_DECODED_BACKSLASH_u_ESCAPES_INTO_RAW_CHARACTERS_IN_THE_TEST_FILE_check_grep_for_non_ASCII_after_writing"
 followups: []
 ---
+
+---
+session: 2026-12-16T08:22Z
+issue: 343
+branch: session/2026-12-15-0838-issue-343
+focus: A_DESCRIPTION_KEYWORD_IN_UNDERSCORE_EMPHASIS_WAS_NEVER_FOUND_BECAUSE_keyword_pattern_REFUSED_ANY_WORD_CHARACTER_BESIDE_IT_AND_BACKSLASH_w_TAKES_UNDERSCORE_NOW_A_RUN_OF_ONE_TO_THREE_UNDERSCORES_AT_THE_EDGE_IS_LOOKED_THROUGH_AS_337_DID_FOR_NUMBERS
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 72
+  suite: "2612 passed on py3.11.14 and py3.12.12 (macOS), 72 of them new, run after the commit; ruff check, ruff format --check, mypy clean"
+decisions_made: []
+measured: "main 355db4a vs branch, macOS 3.11.14, slots refund_days (integer, 'days') and plan_name (string, 'plan'). 'You are on the _Pro plan_. The refund window is _14 days_ from purchase.' plan_name missing -> ok; the __ form the same. 'Order 4417: you are on the Pro plan and the refund window is _14.5 days_.' refund_days 4417 ok -> 14.5 type_mismatch, which is what the ** form read before and after. Differential against main's diff.py: 0 of 200,000 generated strings without an underscore differ; 5,749 of 163,438 with one moved (5,681 string slot missing to present, 54 string slot reads an earlier sentence, 17 number slot re-ranked, 0 present to missing). Asterisk form vs underscore form of the same sentence, 2,592 pairs: 780 differ on main, 138 on the branch, 0 asterisk forms moved; all 138 have the closing run followed by a letter (_plan_s, __14__s). Revert probe (diff.py from origin/main, tests kept, pycache cleared, 3.11): 37 red, 35 green controls. PR #344. Linux not run locally."
+context_for_next_session:
+  - "_KEYWORD_START_AND_KEYWORD_END_ARE_THE_KEYWORD_BOUNDARY_fixed_width_lookbehinds_one_per_run_length_as_in_NUMBER_RE_no_unbounded_repeat"
+  - "DIRECTLY_BESIDE_THE_KEYWORD_ONLY_A_SPACED_SCRIPT_LETTER_OR_DIGIT_REFUSES_but_BEYOND_AN_UNDERSCORE_RUN_ANY_LETTER_OR_DIGIT_REFUSES_including_an_unspaced_script_one_so_CJK_underscore_plan_reads_as_before"
+  - "_SPACED_WORD_IS_GONE_replaced_by_SPACED_ALNUM_which_excludes_the_underscore"
+  - "A_CLOSING_RUN_FOLLOWED_BY_A_LETTER_underscore_plan_underscore_s_IS_INTRAWORD_AND_NOT_EMPHASIS_the_asterisk_form_reads_and_the_underscore_form_does_not_same_as_337_for_numbers_left_as_is"
+  - "THE_PREVIOUS_RUN_WAS_CUT_OFF_WITH_ONE_RED_TEST_the_cause_was_the_tests_own_dollar_anchor_matching_before_a_trailing_newline_use_backslash_Z_in_a_check_on_a_string_that_may_end_in_a_newline"
+  - "303_313_314_ARE_UNTOUCHED_AND_PINNED_AS_THEY_READ_BY_THREE_CONTROL_TESTS"
+  - "NOT_VERIFIED_linux_locally"
+followups: []
+---

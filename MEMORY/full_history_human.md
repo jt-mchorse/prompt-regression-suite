@@ -3178,3 +3178,45 @@ count. Three wrong versions of the fix were built and run: skipping without
 the glued-term check failed 13 tests, testing only the cue's start against
 the failed run failed 4, and the issue's pre-check failed 3. Linux was not
 run locally.
+
+## 2026-12-16 — A keyword in underscore emphasis is found (#343)
+
+A description keyword wrapped in underscore emphasis was never found. On
+main 355db4a, `You are on the _Pro plan_.` read `missing` for a string slot
+described as "plan", where `*Pro plan*` read. With a slot described as
+"days", `Order 4417: ... the refund window is _14.5 days_.` read 4417 with
+status `ok`, where the `**14.5 days**` form read 14.5 and `type_mismatch`.
+
+The cause was the keyword boundary. `_keyword_pattern` refused any word
+character on either side of the keyword, and `\w` includes the underscore,
+so `plan_` and `days_` were refused. #337 had already given numbers and
+yes/no words an emphasis-aware boundary and listed the keyword search as
+not changed.
+
+The keyword now follows the same rule. A run of one to three underscores at
+the keyword's edge is looked through, and the keyword is refused only when
+a letter or digit sits beyond the run, or when the run is four or more
+underscores, which is a fill-in blank. An underscore between two letters or
+digits still joins a word, so `plan_b`, `my_plan` and `plan_name` do not
+contain the keyword `plan`. With no underscore beside the keyword the
+pattern accepts and refuses what it did before. The `HashEmbedder`
+docstring was also corrected to the model name the class reports.
+
+Compared with main's `diff.py`, none of 200,000 generated strings without
+an underscore read differently. Of 163,438 generated strings with one,
+5,749 moved: 5,681 were a string slot going from missing to present, and
+none went from present to missing. Of 2,592 pairs of the same sentence in
+asterisk and underscore form, 780 read differently on main and 138 on the
+branch. All 138 have the closing underscores followed directly by a letter
+(`_plan_s`); that underscore is inside a word and is deliberately not read
+as emphasis.
+
+This session resumed a run that was cut off with the change written and
+one test red. The code was right; the test checked the text before a match
+with `$`, which also matches before a trailing newline, and now uses `\Z`.
+
+The suite is 2612 passing on Python 3.11 and 3.12, 72 of them new. With
+only `diff.py` put back to main, 37 of the 72 fail and 35 pass; the 35 are
+controls for joined words, unemphasised keywords, the three open
+slot-matching questions and the shape of the pattern. Linux was not run
+locally.
