@@ -3536,3 +3536,25 @@ context_for_next_session:
   - "NOT_VERIFIED_linux_locally"
 followups: []
 ---
+
+---
+session: 2026-12-18T08:33Z
+issue: 345
+branch: session/2026-12-18-0827-issue-345
+focus: render_regression_demo_PRINTED_ITS_STATUS_LINE_TO_STDOUT_AFTER_WRITING_THE_HTML_TO_DEV_STDOUT_SO_THE_REDIRECTED_FILE_HELD_BOTH_NOW_STDERR_WHEN_THE_DESTINATION_NAMES_DESCRIPTOR_1
+phase: shipped
+delta:
+  files_changed: 4
+  tests_added: 22
+  suite: "2634 passed on py3.11.14 and py3.12.12 (macOS), 22 of them new, run again on 3.11 after the commit; ruff check, ruff format --check, mypy clean"
+decisions_made: []
+measured: "origin/main 24a1a8f, macOS py3.11.14, --no-screenshot: --out-html file.html is 5816 bytes; --out-html /dev/stdout > redir.html was 5870 bytes with the html wrote line after the closing tag, stderr empty, exit 0. After: 5816 bytes, cmp identical, the line on stderr. Revert probe (scripts/render_regression_demo.py from origin/main, tests and io.names_stdout kept, pycache cleared, 3.11) over the new file and tests/test_io_special_destination.py: 6 red, 80 green. PR #346. Linux not run locally."
+context_for_next_session:
+  - "io_names_stdout_IS__descriptor_alias_EQUALS_1_DECIDED_FROM_THE_NAME_dev_fd_3_UNDER_3_TO_1_IS_NOT_STDOUT"
+  - "THE_323_TEST_ALLOWED_THE_ARTIFACT_PLUS_WHAT_THE_COMMAND_PRINTS_ANYWAY_WHICH_KEPT_THIS_GREEN_its_shared_assertion_now_requires_the_artifact_alone_on_stdout_and_the_prints_on_stderr"
+  - "THE_SCRIPT_PICKS__eprint_OR__print_ONCE_AND_USES_IT_FOR_THE_SCREENSHOT_STATUS_LINE_TOO"
+  - "NOT_CHANGED_without_no_screenshot_the_script_still_tries_to_screenshot_dev_stdout"
+  - "SAME_CLASS_AS_llm_eval_harness_483_AND_embedding_model_shootout_289"
+  - "NOT_VERIFIED_linux_locally"
+followups: []
+---

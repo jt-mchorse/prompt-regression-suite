@@ -3220,3 +3220,26 @@ only `diff.py` put back to main, 37 of the 72 fail and 35 pass; the 35 are
 controls for joined words, unemphasised keywords, the three open
 slot-matching questions and the shape of the pattern. Linux was not run
 locally.
+
+## 2026-12-18 — The demo script keeps its status line out of HTML sent to stdout (#345)
+
+`scripts/render_regression_demo.py --out-html /dev/stdout` wrote the HTML to
+stdout and then printed `html wrote /dev/stdout (verdict: fail, cosine:
+0.218)` to the same stream. Redirected to a file, the output was 5870 bytes
+instead of 5816, with that line after `</html>`, at exit 0.
+
+A new helper, `io.names_stdout`, says whether a path names descriptor 1.
+When it does, the script prints its status lines to stderr; for any other
+destination they stay on stdout. After the change the redirected file is
+byte-identical to the one `--out-html file.html` writes.
+
+An existing test from #323 ran every command with `/dev/stdout` as its
+destination and allowed stdout to hold the artifact plus whatever the
+command prints. That allowance is what kept this green. The assertion now
+requires the artifact alone on stdout.
+
+The suite is 2634 passing on Python 3.11 and 3.12, 22 of them new. With the
+script put back to main, 6 tests fail: the three new stream tests and the
+three demo-script rows of the tightened #323 test. Without `--no-screenshot`
+the script still tries to screenshot the path it was given; that was not
+changed. Linux was not run locally. About 10 minutes, PR #346.
