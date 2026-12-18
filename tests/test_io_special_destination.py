@@ -182,11 +182,19 @@ class Reference:
     def stdout_for(self, destination: str, proc_stdout: bytes) -> bytes:
         return proc_stdout.replace(destination.encode(), b"<out>")
 
-    def assert_artifact_among_prints(self, destination: str, stream: bytes) -> None:
-        """*stream* is the artifact, whole and once, plus what the command prints anyway."""
-        assert stream.count(self.artifact) == 1
-        printed = stream.replace(self.artifact, b"", 1)
-        assert self.stdout_for(destination, printed) == self.stdout
+    def assert_stdout_is_the_artifact_alone(
+        self, destination: str, stream: bytes, stderr: bytes
+    ) -> None:
+        """*stream* is the artifact and nothing else; the prints are on *stderr* (#345).
+
+        This used to allow the artifact "plus what the command prints anyway",
+        which is how the demo script's `html wrote ...` line after `</html>`
+        stayed green here. What a command prints besides its artifact moves
+        to stderr when the artifact itself is on stdout.
+        """
+        assert stream == self.artifact
+        for line in self.stdout.splitlines():
+            assert line in self.stdout_for(destination, stderr)
 
 
 @pytest.fixture(params=list(COMMANDS))
@@ -523,7 +531,7 @@ def test_every_command_out_dev_stdout_redirected_to_a_file(
         proc = _run(command, "/dev/stdout", stdout=out)
     assert proc.returncode == reference.returncode, proc.stderr.decode()
     assert b"failed to write" not in proc.stderr
-    reference.assert_artifact_among_prints("/dev/stdout", captured.read_bytes())
+    reference.assert_stdout_is_the_artifact_alone("/dev/stdout", captured.read_bytes(), proc.stderr)
     assert os.stat(captured).st_ino == inode, "the redirect's file was replaced"
     assert _names(tmp_path) == ["captured.txt", "reference"]
 
@@ -538,13 +546,15 @@ def test_every_command_out_dev_stdout_appended_to_a_file_keeps_its_earlier_lines
     assert proc.returncode == reference.returncode, proc.stderr.decode()
     got = log.read_bytes()
     assert got.startswith(b"earlier line\n")
-    reference.assert_artifact_among_prints("/dev/stdout", got[len(b"earlier line\n") :])
+    reference.assert_stdout_is_the_artifact_alone(
+        "/dev/stdout", got[len(b"earlier line\n") :], proc.stderr
+    )
 
 
 def test_every_command_out_dev_stdout_piped(command: str, reference: Reference) -> None:
     proc = _run(command, "/dev/stdout", stdout=subprocess.PIPE)
     assert proc.returncode == reference.returncode, proc.stderr.decode()
-    reference.assert_artifact_among_prints("/dev/stdout", proc.stdout)
+    reference.assert_stdout_is_the_artifact_alone("/dev/stdout", proc.stdout, proc.stderr)
 
 
 def test_every_command_out_dev_stderr_redirected_to_a_file(
