@@ -436,6 +436,26 @@ def _descriptor_alias(path: Path) -> int | None:
     return None
 
 
+def names_stdout(path: PathArg) -> bool:
+    """Whether *path* names this process's standard output (#345).
+
+    A script that writes its artifact to ``--out PATH`` and then prints a
+    status line on stdout puts both on one stream when PATH is
+    ``/dev/stdout``: the line lands after the artifact, in the file or pipe
+    the operator asked for the artifact alone. A caller asks this before
+    printing and sends the line to stderr when it is true.
+
+    True for every name ``_descriptor_alias`` reads as descriptor 1
+    (``/dev/stdout``, ``/dev/fd/1``, ``/proc/self/fd/1``, a symlink to one of
+    them). The answer comes from the name, not from what the descriptor is
+    open on: in a terminal descriptors 1 and 2 are the same device, so
+    comparing open files would call ``/dev/stderr`` stdout and move the status
+    line onto the stream the artifact was just written to. For the same
+    reason ``/dev/fd/3`` is not stdout here even under ``3>&1``.
+    """
+    return _descriptor_alias(Path(path)) == 1
+
+
 def _write_descriptor(fd: int, path: Path, text: str) -> None:
     """Write *text* to this process's open descriptor *fd*, which *path* names.
 

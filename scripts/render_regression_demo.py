@@ -37,7 +37,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from prompt_regression.diff import HashEmbedder, diff_response  # noqa: E402
 from prompt_regression.html_report import ReportEntry, render_report  # noqa: E402
-from prompt_regression.io import _eprint, _print, atomic_write_text  # noqa: E402
+from prompt_regression.io import _eprint, _print, atomic_write_text, names_stdout  # noqa: E402
 from prompt_regression.schema import (  # noqa: E402
     CanonicalResponse,
     Prompt,
@@ -190,7 +190,12 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as e:
         _eprint(f"error: failed to write {out_html}: {e}")
         return 2
-    _print(f"html wrote {out_html} (verdict: {diff.verdict}, cosine: {diff.cosine_score:.3f})")
+    # With `--out-html /dev/stdout` the HTML itself is on stdout, and a status
+    # line printed there ended up after `</html>` in the redirected file
+    # (#345). The status lines go to stderr then, and to stdout as before for
+    # every other destination.
+    say = _eprint if names_stdout(out_html) else _print
+    say(f"html wrote {out_html} (verdict: {diff.verdict}, cosine: {diff.cosine_score:.3f})")
 
     if not args.no_screenshot:
         out_png = Path(args.out_png)
@@ -203,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
         except OSError as e:
             _eprint(f"error: failed to create screenshot dir {out_png.parent}: {e}")
             return 2
-        _print(_maybe_screenshot(out_html, out_png))
+        say(_maybe_screenshot(out_html, out_png))
 
     return 0
 
