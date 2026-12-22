@@ -3558,3 +3558,28 @@ context_for_next_session:
   - "NOT_VERIFIED_linux_locally"
 followups: []
 ---
+
+---
+session: 2026-12-22T08:35Z
+issue: 348
+branch: session/2026-12-22-0828-issue-348
+focus: A_SINGLE_QUOTED_VALUE_IN_UNDERSCORE_EMPHASIS_WAS_NOT_READ_BECAUSE_THE_SINGLE_QUOTE_ARM_OF_QUOTED_RE_GUARDED_BOTH_APOSTROPHES_WITH_BACKSLASH_w_WHICH_TAKES_UNDERSCORE_NOW_A_RUN_OF_ONE_TO_THREE_UNDERSCORES_BESIDE_EITHER_APOSTROPHE_IS_LOOKED_THROUGH_AS_337_AND_343_DID
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 87
+  suite: "2721 passed on py3.11.14 and py3.12.12 (macOS), 87 of them new, run again on 3.11 after the commit; ruff check, ruff format --check, mypy clean"
+decisions_made: []
+measured: "origin/main 37d3199 vs branch, macOS py3.11.14, string slot tier ('Subscription tier label'), extract_slots. _'Pro'_, __'Pro'__ and ___'Pro'___ missing -> Pro; *'Pro'*, **'Pro'** and _\"Pro\"_ read Pro before and after. Hand table of 103 rows over word-internal apostrophes, emphasised contractions and identifier-like text: 23 changed, all missing to a value, 80 unchanged. 174,495 generated token strings: 281 differ (275 missing to a value, 6 a value to another span, 0 a value to missing), 0 of the 46,090 with no underscore. 150,000 generated word-level sentences: 954 differ (846 missing to a value, 108 to another span, 0 to missing), all 954 an unclosed opener now closed by an emphasised plural possessive, 0 of the 64,792 with no apostrophe beside an emphasis run. Revert probe (diff.py from origin/main, tests kept, pycache cleared, 3.11): 25 red, 62 green controls. Wrong neighbours built and run: backslash-w replaced by letter-or-digit in the old pattern 20 red; the fix without the elision and tail check for an underscore-admitted opener 8 red. PR #350. Linux not run locally."
+context_for_next_session:
+  - "_QUOTE_START_AND_QUOTE_END_ARE_THE_SINGLE_QUOTE_BOUNDARY_fixed_width_lookbehinds_one_per_run_length_for_a_letter_or_digit_and_for_an_attaching_mark_no_unbounded_repeat"
+  - "AN_OPENER_WITH_NO_UNDERSCORE_BEFORE_IT_KEEPS_THE_OLD_ELISION_AND_TAIL_CHECKS_VERBATIM_only_an_opener_admitted_through_a_run_gets_them_on_QUOTE_END_via_a_lookbehind_for_underscore_apostrophe"
+  - "THE_CLOSER_IS_EMPHASIS_AWARE_FOR_EVERY_OPENER_so_underscore_phrase_ending_in_a_quoted_value_underscore_reads"
+  - "AN_UNCLOSED_OPENER_CAN_NOW_BE_CLOSED_BY_AN_EMPHASISED_PLURAL_POSSESSIVE_underscore_users_apostrophe_underscore_as_the_plain_and_asterisk_forms_already_were_on_main_the_closer_has_been_open_to_a_plural_possessive_since_297"
+  - "LEFT_AS_IS_apostrophe_til_underscore_with_no_underscore_before_the_apostrophe_still_reads_as_a_span_on_main_and_branch_so_that_no_row_moved_from_a_value_to_missing"
+  - "A_FIRST_DRAFT_PUT_THE_ELISION_CHECK_ON_QUOTE_END_FOR_EVERY_OPENER_and_moved_12_generated_rows_from_a_value_to_missing_it_was_narrowed_to_underscore_admitted_openers"
+  - "TEST_SPEC_DESCRIPTION_WORDS_MUST_NOT_APPEAR_IN_THE_TEXT_or_the_keyword_fallback_answers_instead_of_the_quoted_span_two_of_my_own_controls_went_red_that_way"
+  - "313_IS_UNTOUCHED_AND_THE_DOUBLE_QUOTE_ARM_IS_UNCHANGED"
+  - "NOT_VERIFIED_linux_locally_and_the_update_canonical_force_cli_path_was_not_re_run"
+followups: []
+---
