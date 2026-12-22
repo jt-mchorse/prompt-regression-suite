@@ -3244,6 +3244,37 @@ three demo-script rows of the tightened #323 test. Without `--no-screenshot`
 the script still tries to screenshot the path it was given; that was not
 changed. Linux was not run locally. About 10 minutes, PR #346.
 
+## 2026-12-22 — The README says what `--force-embedder` does on the refund example (#347)
+
+The README explains why `examples/snapshots/refund_window_v1.yml` shows as
+`error` in the example run, and it went on to say "`--force-embedder` would
+silence it". It does not. The flag skips only the embedder-name check. The
+comparison then stops at the dimension check, because the fixture's stored
+vector has 8 dimensions and the `hash` embedder produces 128. Measured on
+main with Python 3.11: with the flag the row is still `error`, the exit
+code is still 1, and the note reads `candidate embedding has 128 dims but
+snapshot 'text-embedding-3-small-truncated-8d' stored 8`, followed by the
+re-embed command.
+
+The paragraph now says exactly that and quotes the start of the note. No
+package code changed. A new test file runs the README's `run` command with
+the flag against the shipped examples, and the `diff` form on the same
+snapshot, and checks the paragraph's verdict, exit code, dimensions and
+quoted note against what the command prints. The earlier #255 tests only
+proved the flag on a snapshot with a matching dimension, which is why this
+sentence was never checked.
+
+The issue also asked whether the name-mismatch message should stop
+offering `--force-embedder` when the stored dimension already differs.
+That was left alone. The name check runs before the candidate is embedded
+and an embedder does not declare its dimension, so tailoring the message
+would mean calling the embedder for a comparison that is about to be
+refused. That is a tradeoff for a person to decide, not a wording fix.
+
+The suite is 2644 passing on Python 3.11 and 3.12, 10 of them new. With the
+README put back to main, 5 of the 10 fail; the other 5 only run the command
+and pass either way. Linux was not run locally. About 10 minutes, PR #349.
+
 ## 2026-12-22 — A single-quoted value in underscore emphasis is read (#348)
 
 A string slot looks for a quoted span before anything else. The half of

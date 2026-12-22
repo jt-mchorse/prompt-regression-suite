@@ -238,10 +238,19 @@ rather than the number being a copy of the canonical text.
 (D-006) working as designed rather than a broken example: its inline
 canonical embedding is the illustrative 8-dimensional vector described in
 its own `notes` (D-003), so the default `hash` embedder legitimately
-refuses to compare against it. `--force-embedder` would silence it; the
-documentation deliberately doesn't, because comparing vectors from two
-different models is the failure this repo exists to prevent. Issue #2
-covers producing a real embedding for that snapshot.
+refuses to compare against it.
+
+Adding `--force-embedder` to that command does not turn the row into a
+comparison. The flag skips only the name check, and the stored vector has
+8 dimensions where the `hash` embedder produces 128, so with the flag the
+row stays `error`, the exit code stays 1, and the note changes to one that
+starts with
+`candidate embedding has 128 dims but snapshot 'text-embedding-3-small-truncated-8d' stored 8`
+and goes on to name the re-embed command. The flag is for a snapshot whose
+vector really did come from the current embedder under another name;
+comparing vectors from two different models is the failure this repo
+exists to prevent. Issue #2 covers producing a real embedding for that
+snapshot.
 
 Verdict colors mirror the diff layer's vocabulary (D-007): `pass` green,
 `warn` amber, `fail` red. Passing sections collapse to a one-line note —

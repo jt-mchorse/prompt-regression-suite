@@ -3560,6 +3560,26 @@ followups: []
 ---
 
 ---
+session: 2026-12-22T08:32Z
+issue: 347
+branch: session/2026-12-22-0828-issue-347
+focus: THE_README_SAID_force_embedder_WOULD_SILENCE_THE_refund_window_v1_ERROR_ROW_BUT_THE_FLAG_SKIPS_ONLY_THE_NAME_GUARD_AND_THE_ROW_THEN_STOPS_AT_THE_DIMENSION_GUARD_128_VS_8_NOW_THE_PARAGRAPH_SAYS_SO_AND_A_TEST_RUNS_THE_COMMAND
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 10
+  suite: "2644 passed on py3.11.14 and py3.12.12 (macOS, fresh venvs from pip install -e .[dev]), 10 of them new, run again on 3.11 after the commit; ruff check, ruff format --check, mypy clean"
+decisions_made: []
+measured: "origin/main 37d3199, macOS py3.11.14: run --snapshots examples/snapshots --candidates examples/candidates.jsonl --force-embedder prints total=2 failed=1, the refund row is error with the note 'candidate embedding has 128 dims but snapshot text-embedding-3-small-truncated-8d stored 8 ...', exit 1; without the flag the same row is error with the name-mismatch note, exit 1. diff on the same snapshot with the flag exits 2 with the dimension message. No package code changed, so the command output is the same before and after; the README paragraph changed. Revert probe (README.md from origin/main, tests kept, pycache cleared, 3.11): 5 red, 5 green; the 5 green only run the command and are controls. PR #349. Linux not run locally."
+context_for_next_session:
+  - "tests_test_readme_force_embedder_on_examples_FINDS_THE_PARAGRAPH_BY_CONTENT_the_one_paragraph_under_HTML_report_that_names_force_embedder_AND_READS_the_row_stays_X_the_exit_code_stays_N_AND_THE_BACKTICKED_QUOTE_OF_THE_NOTE_rewording_those_phrases_needs_the_test_regexes_updated"
+  - "NOT_CHANGED_THE_NAME_MISMATCH_MESSAGE_STILL_OFFERS_force_embedder_FOR_A_SNAPSHOT_WHOSE_STORED_DIMENSION_DIFFERS_the_guard_runs_before_embed_and_the_Embedder_protocol_has_no_dimension_so_tailoring_it_means_an_embed_call_before_a_refusal_left_for_a_human_decision"
+  - "THE_255_TESTS_PROVE_THE_FLAG_ON_A_SAME_DIMENSION_SNAPSHOT_ONLY_which_is_why_the_README_sentence_about_the_8d_fixture_was_never_checked"
+  - "NOT_VERIFIED_linux_locally"
+followups: []
+---
+
+---
 session: 2026-12-22T08:35Z
 issue: 348
 branch: session/2026-12-22-0828-issue-348
