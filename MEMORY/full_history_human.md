@@ -3274,3 +3274,38 @@ refused. That is a tradeoff for a person to decide, not a wording fix.
 The suite is 2644 passing on Python 3.11 and 3.12, 10 of them new. With the
 README put back to main, 5 of the 10 fail; the other 5 only run the command
 and pass either way. Linux was not run locally. About 10 minutes, PR #349.
+
+## 2026-12-22 — A single-quoted value in underscore emphasis is read (#348)
+
+A string slot looks for a quoted span before anything else. The half of
+that pattern that handles single quotes checked the character beside each
+apostrophe with `\w`, and `\w` includes the underscore. So in `_'Pro'_`
+both apostrophes looked as if they sat inside a word, the span was refused,
+and the slot was missing where `*'Pro'*` and `_"Pro"_` read `Pro`.
+
+The pattern now looks through a run of one to three underscores beside
+either apostrophe and judges whatever is beyond the run as it did before,
+which is the rule #337 and #343 use for numbers and keywords. A letter, a
+digit or an attaching mark beyond the run still refuses the opener, a
+letter or digit still refuses the closer, and four or more underscores are
+not emphasis. An opener that is only admitted through a run also gets the
+elision and contraction-tail checks on the same boundary, so
+`_'til_ the customers' tickets` opens nothing. An opener with no underscore
+before it is checked exactly as before.
+
+A table of 103 hand-written rows over word-internal apostrophes,
+emphasised contractions and identifier-like text was run against main and
+the branch: 23 rows changed, all from missing to a value, and 80 did not.
+Two generated comparisons (174,495 token strings and 150,000 word-level
+sentences) moved no row from a value to missing, and no row without an
+underscore changed. One consequence to know about: an apostrophe that
+opens and is never closed can now be closed by an emphasised plural
+possessive such as `_users'_`, as the plain and asterisk spellings of the
+same text already were on main.
+
+The suite is 2721 passing on Python 3.11 and 3.12, 87 of them new. With
+`diff.py` put back to main, 25 of the new tests fail and 62 controls pass.
+Two wrong versions of the fix were built and run: making every underscore
+transparent failed 20 tests, and leaving out the extra elision check
+failed 8. Linux was not run locally, and the `update --canonical --force`
+path from the issue was not re-run through the CLI. PR #350.
