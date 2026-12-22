@@ -607,12 +607,31 @@ _INTEGER_RE = _NUMBER_RE
 # `'ll`, `'re`...) before a non-word character, which covers `"Acme"'s` and
 # `**Acme**'s`. A quoted single letter (`'S'`, `'M'`) is still a value. The
 # elision catalogue is the backstop for an opener after a space.
+# Every guard on this arm was written with `\w`, and `\w` takes `_` (#348). So
+# `_'Pro'_` and `__'Pro'__` were refused at both ends and the slot was missing
+# where `*'Pro'*` and `_"Pro"_` read `Pro`. A run of one to three underscores
+# beside either apostrophe is now looked through, the rule `_NUMBER_RE` states
+# above `_EMPHASIS`, and whatever is beyond the run is judged as before: a
+# letter, a digit or an attaching mark still refuses the opener, a letter or
+# digit still refuses the closer. So `snake_case's`, `_x_'s`, `__init__'s` and
+# `'Pro'_s` read exactly as they did, and four or more underscores (a fill-in
+# blank) are not emphasis. An opener that is only admitted through a run gets
+# the elision and tail checks on the same boundary, or `_'til_ the customers'
+# records` would open where `'til the customers' records` does not; an opener
+# with no underscore before it is checked exactly as it was. The lookbehinds
+# are fixed-width, one per run length; there is no unbounded repeat.
 _ATTACHING = ".!?…。！？｡)\\]}”’»›」』）】〕〗〙〛〉》］｝"
 _TAILS = "s|d|ll|re|ve|m|t"
 _ELISIONS = "til|em|cause|n|tis|twas|bout|round|cos|cuz|kay|neath|gainst|tween|cept|ere"
+_QUOTE_START = (
+    "".join(f"(?<!{_ALNUM}{'_' * k})(?<![{_ATTACHING}]{'_' * k})" for k in range(4)) + "(?<!____)"
+)
+_QUOTE_END = f"(?!{_ALNUM}|_{{1,3}}{_ALNUM}|____)"
 _QUOTED_RE = re.compile(
     r"(?<![\d¼-¾⅐-⅞])\"([^\"]+)\""
-    rf"|(?<![\w{_ATTACHING}])'(?!\d|(?i:{_ELISIONS})(?!\w)|(?i:{_TAILS})(?![\w']))([^']+)'(?!\w)"
+    rf"|{_QUOTE_START}'(?!\d|(?i:{_ELISIONS})(?!\w)|(?i:{_TAILS})(?![\w'])"
+    rf"|(?<=_')(?:(?i:{_ELISIONS})|(?i:{_TAILS})(?!')){_QUOTE_END})"
+    rf"([^']+)'{_QUOTE_END}"
 )
 
 
