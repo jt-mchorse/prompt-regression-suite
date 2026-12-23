@@ -67,6 +67,7 @@ from .io import (
     iter_snapshot_paths,
     load_snapshot,
     save_snapshot,
+    standing_in_for_a_missing_stderr,
 )
 from .schema import CanonicalResponse, Snapshot, SnapshotValidationError, where_unencodable
 from .stats import StatsError, collect_stats, render_summary
@@ -1339,6 +1340,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Iterable[str] | None = None) -> int:
+    # The whole command, argument parsing included, runs with a stderr that
+    # exists: started with `2>&-` there is none, and both this package's
+    # diagnostics and argparse's usage text were written to stdout (#351).
+    with standing_in_for_a_missing_stderr():
+        return _main(argv)
+
+
+def _main(argv: Iterable[str] | None) -> int:
     parser = build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.command == "run":
