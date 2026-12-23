@@ -999,6 +999,123 @@ def _created_at_text(value: Any) -> Any:
     return value
 
 
+class _DiscardingStream(io.TextIOBase):
+    """A text stream that accepts every write and keeps none of it."""
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, s: str) -> int:
+        return len(s)
+
+
+_STDERR_FD = 2
+
+
+@contextlib.contextmanager
+def standing_in_for_a_missing_stderr() -> Iterator[None]:
+    """Give a command a stderr to write to when the process has none (#351).
+
+    Python sets `sys.stderr` to `None` when descriptor 2 is closed at startup
+    (`2>&-`, as some cron wrappers and daemons do), and `print(..., file=None)`
+    writes to stdout. Every line meant for stderr was written to stdout
+    instead: `render_regression_demo.py --out-html /dev/stdout 2>&- > r.html`
+    left the status line after `</html>`, `validate` put its per-file findings
+    ahead of the totals row, and an `error:` line at exit 2 landed where
+    `--format json` output was expected.
+
+    Every entry point (`cli.main` and each `main` under `scripts/`) runs its
+    whole body inside this, argument parsing included. Making `_eprint`
+    tolerate `None` would not have been enough: `argparse` writes its usage
+    text itself, and with no `sys.stderr` it chooses stdout too (measured:
+    `prompt-snap bogus 2>&-` put 61 bytes of usage on stdout).
+
+    Two things are put in place for as long as the command runs, and both are
+    undone when it returns, so a program that calls `main([...])` in process
+    finds `sys.stderr` and descriptor 2 as it left them:
+
+    - `sys.stderr`, when it is `None`, is a stream that discards what it is
+      given. With no stderr there is nowhere to deliver a diagnostic, and the
+      exit code still says what happened.
+    - Descriptor 2, when it is closed, is opened on the null device. The
+      operating system hands out the lowest free number, so the next file the
+      command opened was given descriptor 2: measured for the temp file
+      behind `validate --out` and `run --format html --out`. Anything that
+      writes to descriptor 2 by number (C code, a child process that inherits
+      it) would then have written into that report. If the null device cannot
+      be opened the command runs as before.
+
+    A consequence of the second: `--out /dev/stderr` under `2>&-` used to fail
+    with `EBADF` at exit 2, and now writes to the null device and exits as
+    the same command does under `2>/dev/null`.
+
+    A stderr that exists is left alone, whatever it is. So is a descriptor 2
+    that is open, even when `sys.stderr` is `None`. A second use inside the
+    first (`capture_demo` calls the render script's `main`) finds both in
+    place and changes nothing.
+    """
+    occupied = _occupy_closed_descriptor_2()
+    replaced = sys.stderr is None
+    if replaced:
+        sys.stderr = _DiscardingStream()
+    try:
+        yield
+    finally:
+        if replaced:
+            sys.stderr = None
+        if occupied is not None:
+            _release_descriptor_2(occupied)
+
+
+def _occupy_closed_descriptor_2() -> tuple[int, int] | None:
+    """Open the null device on descriptor 2 if it is closed.
+
+    Returns the ``(st_dev, st_ino)`` of what was opened, or ``None`` if
+    descriptor 2 was already open or the null device could not be put there.
+    """
+    try:
+        os.fstat(_STDERR_FD)
+    except OSError as e:
+        if e.errno != errno.EBADF:
+            return None
+    else:
+        return None
+    try:
+        fd = os.open(os.devnull, os.O_WRONLY)
+    except OSError:
+        return None
+    try:
+        if fd != _STDERR_FD:
+            # Descriptor 0 or 1 was closed as well and `os.open` returned that
+            # one. `dup2` clears close-on-exec on the copy by default.
+            try:
+                os.dup2(fd, _STDERR_FD)
+            finally:
+                os.close(fd)
+        else:
+            # `os.open` sets close-on-exec; a standard descriptor is inherited.
+            os.set_inheritable(_STDERR_FD, True)
+        st = os.fstat(_STDERR_FD)
+    except OSError:
+        return None
+    return (st.st_dev, st.st_ino)
+
+
+def _release_descriptor_2(occupied: tuple[int, int]) -> None:
+    """Close descriptor 2 again if it is still what `_occupy_closed_descriptor_2` opened.
+
+    The command may have pointed descriptor 2 somewhere else in the meantime;
+    that descriptor is not this function's to close.
+    """
+    try:
+        st = os.fstat(_STDERR_FD)
+    except OSError:
+        return
+    if (st.st_dev, st.st_ino) == occupied:
+        with contextlib.suppress(OSError):
+            os.close(_STDERR_FD)
+
+
 def _eprint(message: str) -> None:
     r"""Write *message* to `sys.stderr`, and never raise doing it (#160).
 

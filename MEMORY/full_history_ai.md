@@ -3603,3 +3603,26 @@ context_for_next_session:
   - "NOT_VERIFIED_linux_locally_and_the_update_canonical_force_cli_path_was_not_re_run"
 followups: []
 ---
+
+---
+session: 2026-12-23T08:27Z
+issue: 351
+branch: session/2026-12-23-0817-issue-351
+focus: WITH_DESCRIPTOR_2_CLOSED_AT_STARTUP_sys_stderr_IS_NONE_AND_EVERY_STDERR_LINE_PLUS_ARGPARSE_USAGE_WENT_TO_STDOUT_NOW_cli_main_AND_BOTH_SCRIPT_MAINS_RUN_INSIDE_io_standing_in_for_a_missing_stderr_WHICH_INSTALLS_A_DISCARDING_STREAM_AND_PUTS_THE_NULL_DEVICE_ON_DESCRIPTOR_2_FOR_THE_DURATION
+phase: shipped
+delta:
+  files_changed: 5
+  tests_added: 46
+  suite: "2777 passed on py3.11.14 and py3.12.12 (macOS, fresh venvs from pip install -e .[dev]), 46 of them new, run again on 3.11 after the commit; ruff check, ruff format --check, mypy clean"
+decisions_made: []
+measured: "origin/main 0b01ad4 vs branch, macOS py3.11.14, each command with stderr on /dev/null and with descriptor 2 closed before exec, 30 commands. Before: 20 differed on stdout under the closed mode (render --out-html /dev/stdout 5870 bytes vs 5816; validate BAD 378 vs 58; validate BAD --out FILE 320 vs 0; diff embedder mismatch --format json 209 vs 0; run BAD --format json 397 vs 0; prompt-snap bogus 61 bytes of argparse usage vs 0), exit codes equal in both modes except run --out /dev/stderr (1 vs 2, EBADF). The --out temp file was opened on descriptor 2 for validate --out and run --format html --out. After: 0 of 30 differ on stdout, --out file or exit code, on 3.11 and 3.12. Revert probe (cli.py, io.py and both scripts from origin/main, tests kept, pycache cleared, 3.11): 34 red, 12 green controls. Neighbouring fix built from unfixed code (_eprint returns when sys.stderr is None, nothing else): 16 red, 30 green. PR #352. Linux not run locally."
+context_for_next_session:
+  - "THE_SEAM_IS_THE_ENTRY_POINT_NOT__eprint_because_argparse_prints_usage_to_stdout_itself_when_sys_stderr_is_None"
+  - "A_NEW_SCRIPT_UNDER_scripts_MUST_WRAP_ITS_main_BODY_IN_standing_in_for_a_missing_stderr_tests_test_cli_closed_stderr_walks_the_directory_and_fails_otherwise"
+  - "BOTH_ARE_PUT_BACK_ON_EXIT_sys_stderr_to_None_and_descriptor_2_closed_only_if_it_is_still_the_null_device_this_opened"
+  - "ONE_EXIT_CODE_CHANGED_UNDER_CLOSED_STDERR_ONLY: run --out /dev/stderr was EBADF exit 2 and now writes to the null device and exits as under 2>/dev/null"
+  - "python_m_prompt_regression_IS_NOT_AN_ENTRY_POINT_there_is_no___main___py_the_issue_named_it_and_named_three_scripts_where_there_are_two"
+  - "SAME_CLASS_AS_llm_eval_harness_488_whose_context_manager_this_ports"
+  - "NOT_VERIFIED_linux_locally_and_an_uncaught_exception_under_closed_stderr_was_not_measured"
+followups: []
+---

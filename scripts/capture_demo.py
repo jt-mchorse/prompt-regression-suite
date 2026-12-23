@@ -50,7 +50,7 @@ import webbrowser
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from prompt_regression.io import _eprint, _print
+from prompt_regression.io import _eprint, _print, standing_in_for_a_missing_stderr
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "docs" / "demo-artifacts"
@@ -199,6 +199,13 @@ def _run_prompt_snap_diff_fail() -> tuple[int, str, str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Started with `2>&-` there is no stderr, and the `error:` and `[capture]`
+    # abort lines and argparse's usage text were written to stdout (#351).
+    with standing_in_for_a_missing_stderr():
+        return _main(argv)
+
+
+def _main(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(
         description="Deterministic 60-second demo capture orchestrator for prompt-regression-suite."
     )

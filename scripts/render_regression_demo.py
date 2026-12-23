@@ -37,7 +37,13 @@ if str(_REPO_ROOT) not in sys.path:
 
 from prompt_regression.diff import HashEmbedder, diff_response  # noqa: E402
 from prompt_regression.html_report import ReportEntry, render_report  # noqa: E402
-from prompt_regression.io import _eprint, _print, atomic_write_text, names_stdout  # noqa: E402
+from prompt_regression.io import (  # noqa: E402
+    _eprint,
+    _print,
+    atomic_write_text,
+    names_stdout,
+    standing_in_for_a_missing_stderr,
+)
 from prompt_regression.schema import (  # noqa: E402
     CanonicalResponse,
     Prompt,
@@ -148,6 +154,13 @@ def _maybe_screenshot(html_path: Path, png_path: Path) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Started with `2>&-` there is no stderr, and the status line below, the
+    # `error:` lines and argparse's usage text were written to stdout (#351).
+    with standing_in_for_a_missing_stderr():
+        return _main(argv)
+
+
+def _main(argv: list[str] | None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
         "--out-html",
