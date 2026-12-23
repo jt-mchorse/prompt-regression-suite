@@ -3309,3 +3309,44 @@ Two wrong versions of the fix were built and run: making every underscore
 transparent failed 20 tests, and leaving out the extra elision check
 failed 8. Linux was not run locally, and the `update --canonical --force`
 path from the issue was not re-run through the CLI. PR #350.
+
+## 2026-12-23 — With stderr closed, stderr lines are dropped instead of landing on stdout (#351)
+
+A process started with `2>&-` has no stderr at all, and Python then sets
+`sys.stderr` to `None`. `print(..., file=None)` writes to stdout, so every
+line the CLI and the two scripts meant for stderr was written to stdout
+instead. Measured on main with Python 3.11: `render_regression_demo.py
+--out-html /dev/stdout` wrote 5870 bytes instead of 5816, the status line
+following `</html>`; `prompt-snap validate` on a bad directory put its
+per-file findings ahead of the totals row (378 bytes instead of 58); and
+`error:` lines at exit 2 appeared on a stdout that should have been empty.
+Exit codes were the same in both modes.
+
+The issue said every diagnostic goes through `_eprint`, so that one
+function could be fixed. That is true of the package's own lines, but
+`argparse` prints its usage text itself and also picks stdout when there
+is no `sys.stderr`: `prompt-snap bogus 2>&-` put 61 bytes of usage on
+stdout. So the fix goes around each entry point. `prompt_regression/io.py`
+has a new context manager, `standing_in_for_a_missing_stderr`, and
+`cli.main` and the `main` of both scripts run their whole body inside it.
+While the command runs, a missing `sys.stderr` is replaced by a stream that
+discards what it is given, and a closed descriptor 2 is opened on the null
+device. The second part matters because the operating system hands out the
+lowest free descriptor number: before the fix the temp file behind `--out
+FILE` was opened as descriptor 2. Both are put back when the command
+returns, so a program that calls `main([...])` itself finds them as it left
+them. Nothing changes when stderr exists.
+
+One exit code changed, only under `2>&-`: `run --out /dev/stderr` used to
+fail at exit 2 because descriptor 2 was closed, and now behaves as it does
+under `2>/dev/null`. `python -m prompt_regression`, which the issue named,
+is not an entry point (the package has no `__main__.py`) and was left that
+way; `python -m prompt_regression.cli` is covered.
+
+The suite is 2777 passing on Python 3.11 and 3.12, 46 of them new. The new
+tests start real child processes with descriptor 2 closed and compare
+stdout, the `--out` file and the exit code with the same command under
+`2>/dev/null`, for 29 commands. With the four source files put back to
+main, 34 of the new tests fail and 12 controls pass. A version that only
+made `_eprint` skip a missing stderr was built and run: 16 tests fail.
+Linux was not run locally. PR #352.
