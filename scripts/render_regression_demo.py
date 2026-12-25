@@ -131,7 +131,14 @@ def _maybe_screenshot(html_path: Path, png_path: Path) -> str:
             with sync_playwright() as p:  # type: ignore[no-untyped-call]
                 browser = p.chromium.launch()
                 page = browser.new_page(viewport={"width": 1100, "height": 1400})
-                page.goto(f"file://{html_path.absolute()}")
+                # The URL used to be `"file://" + absolute path`: nothing was
+                # percent-encoded, so a `#` or `?` in a directory name cut the
+                # path short and `%41` was decoded to `A`, and the browser
+                # loaded a different file or none (#359). `resolve()` rather
+                # than `absolute()` for the reason given in `capture_demo.py`:
+                # a browser collapses `..` textually, which names another
+                # file whenever the segment before it is a symlink.
+                page.goto(html_path.resolve().as_uri())
                 page.screenshot(path=str(png_path), full_page=True)
                 browser.close()
             return f"screenshot: playwright → {png_path}"

@@ -3471,3 +3471,42 @@ The suite is 2804 passing on Python 3.11 and 3.12. Linux was not run
 locally. The D-010 entry in the decisions file still lists the
 `skipped == total` rule as a rejected alternative; it was left as written
 and the doc paragraph explains the reversal. PR #358.
+
+## 2026-12-25 — The demo screenshot is taken of the report that was written (#359)
+
+`scripts/render_regression_demo.py` writes the demo report and then, when
+Playwright is installed, photographs it. It built the browser address as
+`"file://"` followed by the absolute path. Nothing was percent-encoded, so a
+`#` or `?` in a directory name ended the path, `%41` was decoded to `A`, and
+`link/../out` was collapsed by the browser as text. This is the sibling of
+#355, found by reviewing #357.
+
+Measured on main (`f12d418`, Python 3.11) with `playwright.sync_api`
+replaced by a recorder: of five `--out-html` values (a plain directory, `C#`,
+`%41`, `q?x`, and `link/../out` through a symlink), only the plain one
+produced an address that names the written report. `C#/demo.html` named the
+sibling path `C`, and the symlink case named `out/demo.html` while the
+report was in `real/out/`. The address is now `html_path.resolve().as_uri()`,
+and all five name the report on Python 3.11 and 3.12.
+
+The `wkhtmltoimage` branch was checked and left alone. It passes the path as
+typed, not an address, and with `subprocess.run` faked that path names the
+report for all five inputs. A path that starts with `-`
+(`--out-html=-x/demo.html`) is handed over as typed; `wkhtmltoimage` is not
+installed here, so what it does with that was not measured, and the issue
+does not cover it.
+
+The new test file has 14 tests and none launches a browser or
+`wkhtmltoimage`. The Playwright tests install a recorder under the module
+name the script imports; the `wkhtmltoimage` tests make that import fail and
+replace `shutil.which` and `subprocess.run`. They pass without Playwright
+installed, which is how CI runs. With the script put back to main, 7 fail
+and the 7 controls pass (the plain path, the five `wkhtmltoimage` cases and
+`--no-screenshot`). With `absolute()` in place of `resolve()`, only the two
+symlink tests fail.
+
+One run with a real browser was made by hand and is not a test: Playwright
+1.58.0 with headless Chromium, `--out-html='C#/demo.html'` and a sibling
+directory `C` present, produced a PNG that shows the report. The suite is
+2824 passing on Python 3.11 and 3.12, 14 of them new. Linux was not run
+locally. PR #360.
