@@ -3396,3 +3396,43 @@ the mode afterwards, and skip when the process can still list it. With the
 four source files put back to main, 11 of the new tests fail and the 6
 controls pass. Linux was not run locally, and `docs/architecture.md` was
 left to #354. PR #356.
+
+## 2026-12-25 — The capture script opens the report for a relative `--output-dir` (#355)
+
+`scripts/capture_demo.py` opens the freshly rendered report in a browser in
+its second stage. It built the address with `Path.as_uri()`, and that method
+raises `ValueError` for a relative path. The script's own usage block shows
+`--output-dir docs/demo-artifacts`, which is relative. Measured on main
+(`bdd1ccd`, Python 3.11) with `webbrowser.open` replaced by a recorder: with
+`--output-dir rel/out` the report was written, the STAGE 2 banner was
+printed, and the run ended in `ValueError: relative path can't be expressed
+as a file URI` with no browser call and no STAGE 3. An absolute directory
+exited 0 with one browser call. The default directory is absolute and every
+existing test passed `--no-open`, so the suite never ran that line.
+
+The address is now built from the resolved path. `resolve()` was chosen over
+`absolute()` because a browser collapses `..` in an address as text, without
+asking the filesystem. For `--output-dir link/../out`, where `link` is a
+symlink into another directory, the operating system writes the report next
+to the symlink's target, and an address that merely had the working
+directory put in front of it would name a different, empty place.
+
+The new test file has six cases, and each one replaces `webbrowser.open`
+with a recorder before the script runs, so no test opens a browser. Three
+use relative directories, one an absolute directory, one the symlink case,
+and one checks that `--no-open` makes no call. The open cases check exit 0,
+the three stage banners in order, exactly one browser call, and that the
+address names the same file the first stage wrote; the comparison is by
+file identity because the temporary directory on macOS is itself reached
+through a symlink.
+
+With the script put back to main, four of the six fail and the two controls
+(the absolute directory and `--no-open`) pass. With `absolute()` in place of
+`resolve()`, only the symlink case fails. The suite is 2800 passing on
+Python 3.11 and 3.12, 6 of them new. Linux was not run locally and no real
+browser was opened.
+
+Two things were measured and left alone because the issue does not cover
+them: when `webbrowser.open` returns `False` the script exits 0 without
+saying that nothing opened, and when it raises, the run ends in a traceback
+before STAGE 3. PR #357.
