@@ -3671,3 +3671,26 @@ context_for_next_session:
   - "NOT_VERIFIED_linux_locally_and_a_real_browser"
 followups: []
 ---
+
+---
+session: 2026-12-25T08:46Z
+issue: 354
+branch: session/2026-12-25-0838-issue-354
+focus: docs_architecture_md_DENIED_THE_skipped_equals_total_RULE_THE_CLI_HAS_HAD_SINCE_153_HAD_THE_TOLERANCE_DIRECTION_BACKWARDS_AND_WITH_THE_README_CLAIMED_INLINE_SVG_THE_REPORT_DOES_NOT_CONTAIN_NOW_EACH_SENTENCE_SAYS_WHAT_THE_TOOL_DOES_AND_test_architecture_doc_RUNS_THE_COMMAND_EACH_ONE_DESCRIBES
+phase: shipped
+delta:
+  files_changed: 4
+  tests_added: 10
+  suite: "2804 passed on py3.11.14 and py3.12.12 (macOS, fresh venvs from pip install -e .[dev]), 10 of them new, run again on both after the commit; ruff check, ruff format --check, mypy clean"
+decisions_made: []
+measured: "origin/main c09dd4b, macOS py3.11.14. run with one orphan row and --allow-unmatched-candidates on examples/snapshots: 'no snapshot was compared against a candidate (total=2 skipped=2); the run checked nothing' exit 2. diff of the shipped kite paraphrase: pass at tolerance 0.75 (cosine 0.8058) and at 0.6, fail at 1.0 (exit 1); the canonical text passes at 1.0. '<svg' count 0 in a fresh render_regression_demo report, in a run --format html report and in docs/regression_demo.html. Subcommands are run, update, diff, stats, validate (no check). render_regression_demo prints cosine 0.218; its report shows threshold 0.850. validate on a tree with one chmod 000 subdirectory: 'team_b [unreadable]' exit 1. Revert probe (docs/architecture.md and README.md from origin/main, tests kept, pycache cleared, 3.11): 7 red, 3 green controls of the 10 new tests. PR #358. Linux not run locally."
+context_for_next_session:
+  - "THE_NEW_LOCKS_READ_A_SENTENCE_OUT_OF_THE_DOC_AND_RUN_THE_COMMAND: rewording 'every snapshot was skipped exits 2 with \"...\"', the tolerance values beside 'for snapshots intentionally allowed to drift' / 'for stricter cases', or 'one inline stylesheet, no images, no CDN, no JS' turns them red by design"
+  - "THE_SVG_LOCK_COVERS_docs/architecture.md AND README.md AND IGNORES URLS (the README badges end in .svg); the word SVG in either document's prose requires an <svg element in the rendered report"
+  - "THE_TOLERANCE_LOCK_COVERS_BOTH_DOCUMENTS; the README arm is a control, it already had the direction right"
+  - "D-010 alternatives_rejected STILL RECORDS a_separate_skipped_equals_total_rule AS REJECTED; the rule exists since #153 and the entry was not edited (append-only), the doc paragraph now explains the reversal"
+  - "THE_HISTORY_SENTENCE_IN_THE_D-010_DOC_PARAGRAPH_IS_FROM_THE_README_AND_THE_cli.py_COMMENT, not re-measured against a pre-#153 commit"
+  - "STATEMENT_5 (the comment in scripts/render_regression_demo.py) AND THE #353 unreadable-directory SENTENCE HAVE NO LOCK; each was checked by running the tool once"
+  - "NOT_VERIFIED: Linux locally"
+followups: []
+---

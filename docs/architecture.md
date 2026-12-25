@@ -12,7 +12,7 @@ prompt_regression/
 ├── schema.py        ← #1: Snapshot / Prompt / ResponseShape / CanonicalResponse
 ├── io.py            ← #1: YAML load/save with round-trip identity
 ├── diff.py          ← #2, #10: semantic similarity + structured slot-shape diff
-├── html_report.py   ← #3: single-file HTML with inline SVG
+├── html_report.py   ← #3: single-file HTML, inline CSS, no JS
 ├── cli.py           ← #5: prompt-snap run | update | diff
 ├── stats.py         ← #47: population-level directory summary (collect_stats)
 ├── validate.py      ← #49: collecting-mode directory lint (validate_snapshots)
@@ -63,8 +63,11 @@ diff layer needs at runtime:
 - **`canonical`** — the reference response (text + inline embedding +
   embedding model name).
 - **`tolerance`** — optional per-snapshot override (#10).
-  Defaults to the global threshold; bumped to `1.0` for snapshots
-  intentionally allowed to drift, lowered for stricter cases.
+  Defaults to the global threshold. It is the required cosine floor
+  (`cosine >= tolerance` passes), so it is lowered (e.g. `0.75`, the
+  shipped kite example) for snapshots intentionally allowed to drift,
+  and raised toward `1.0` for stricter cases; at `1.0` only a response
+  that embeds identically to the canonical passes.
 
 See [`docs/schema.md`](schema.md) for the field-by-field spec.
 
@@ -113,7 +116,7 @@ contracts.
 ## Layer 3 — HTML report (#3)
 
 `html_report.py` renders a `DiffResult` into a single self-contained
-HTML file: inline SVG sparklines, inline styles, no CDN, no JS
+HTML file: one inline stylesheet, no images, no CDN, no JS
 (D-007 — one file an operator can drop into a PR comment, email,
 or static-site bucket; no asset pipeline to maintain). The
 committed worked regression at `docs/regression_demo.html` (#4)
@@ -208,7 +211,11 @@ locked by the matching test in `tests/test_cli.py`.
   schema_version | schema | duplicate_id | canonical_slots |
   unreadable | empty`). `canonical_slots` (#276) is a file that loads
   but whose canonical fails its own `structured_slots`, the state
-  `update` and `save_snapshot` refuse to write.
+  `update` and `save_snapshot` refuse to write. `unreadable` (#133) is
+  a file that matched a snapshot glob and could not be read; it can
+  also name a subdirectory that could not be listed (#353), in which
+  case the finding's path is the directory and the snapshot files
+  under it were not validated.
   Unlike `stats`, which refuses the whole directory at exit 2 on the
   first file that fails to load (#115), the validator collects every
   per-file error `prompt-snap run` would abort on, so an operator
@@ -344,16 +351,21 @@ same state by a quieter road. An unmatched key is now reported by name
 (`unmatched=N` in the summary, `unmatched_candidates` in `--format
 json`) and exits 2, the repo's code for an operator input error.
 
-There is deliberately **no** separate `skipped == total` rule. A
-partial candidates file has `skipped > 0` and zero orphans — a
-legitimate workflow that stays green — and the only other route to
-`skipped == total` is a zero-row file, already handled. A second rule
-could only fire where this one does, while risking a false positive on
-the partial run.
-
 `--allow-unmatched-candidates` covers the one legitimate case: a single
 candidates file shared across several snapshot directories. It turns
 off the failure, not the report.
+
+A second rule covers the run that compared nothing (#153). A run in
+which every snapshot was skipped exits 2 with "error: no snapshot was
+compared against a candidate (total=2 skipped=2); the run checked
+nothing" (the counts are those of the shipped `examples/`), and the
+flag above does not turn it off. D-010 first left this rule out as
+redundant: an all-orphan candidates file was the only way to skip every
+snapshot, and the orphan rule already refused it. That stopped being
+true with the flag, which arrived in the same change and lets an
+all-orphan file past the orphan rule. A partial candidates file is
+unaffected: it has zero orphans and `skipped < total`, a legitimate
+workflow that stays green.
 
 ## The candidate key space is ids UNION relative paths (#171, D-011)
 
@@ -494,7 +506,7 @@ It rested on the two sides being at different precisions, so that trailing
 zeros would keep them from ever reading as the same number. That holds only
 while the threshold's `repr` has fewer than four decimals -- `f"{x:.4f}"`
 against `str(x)` collides at `0.8501`, `0.1234` and `0.9999`, and
-`--threshold` is `type=float` on both `check` and `diff`. The argument had
+`--threshold` is `type=float` on both `run` and `diff`. The argument had
 quietly assumed a *round configured* threshold, which the default is.
 
 It also rested on the sentence asserting no ordering. True of the sentence;

@@ -63,10 +63,10 @@ _BASELINE_TEXT = (
     "included monthly quota, in which case the unused remainder is refunded."
 )
 # Upgraded model: same overall topic, but drops the eligibility caveat
-# slot and uses "two weeks" instead of "14 days" — the diff layer should
-# catch both regressions (slot extraction misses the integer; the
-# semantic similarity stays high enough that a cosine-only check would
-# falsely pass).
+# slot and uses "two weeks" instead of "14 days" — the diff layer catches
+# both regressions (slot extraction reports `refund_days` and
+# `eligibility_caveat` missing), and the cosine channel fails as well:
+# the script prints cosine 0.218 against the 0.85 threshold.
 _UPGRADED_TEXT = (
     "Pro plan customers can request a refund within two weeks of their "
     "purchase. Reach out to support@exampleco.com to start the process."
