@@ -3650,3 +3650,24 @@ context_for_next_session:
   - "docs/architecture.md NOT TOUCHED HERE (#354 owns it); it does not yet mention the unlistable-directory finding"
 followups: []
 ---
+
+---
+session: 2026-12-25T08:44Z
+issue: 355
+branch: session/2026-12-25-0836-issue-355
+focus: capture_demo_STAGE_2_BUILT_THE_BROWSER_URL_WITH_Path_as_uri_WHICH_RAISES_ValueError_FOR_A_RELATIVE_PATH_SO_THE_USAGE_BLOCKS_OWN_output_dir_EXAMPLE_ENDED_IN_A_TRACEBACK_BEFORE_STAGE_3_NOW_THE_URL_IS_BUILT_FROM_out_html_resolve
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 6
+  suite: "2800 passed on py3.11.14 and py3.12.12 (macOS, fresh venvs from pip install -e .[dev]), 6 of them new, run after the commit and after rebasing onto c09dd4b; ruff check, ruff format --check, mypy clean"
+decisions_made: []
+measured: "origin/main bdd1ccd, macOS py3.11.14, webbrowser.open replaced by a recorder in every run. Before: --output-dir rel/out wrote the HTML, printed the STAGE 2 banner, raised ValueError (relative path can't be expressed as a file URI), 0 browser calls, no STAGE 3; an absolute directory exited 0 with 1 browser call. After, on 3.11 and 3.12: rel/out and docs/demo-artifacts exit 0 with 1 browser call to the file URL of the written report and all three stages. Revert probe (scripts/capture_demo.py from origin/main, tests kept, pycache cleared, 3.11): 4 red, 2 green controls (absolute directory, --no-open). Neighbouring fix absolute().as_uri() built from unfixed code: 1 red (link/../out through a symlink), 5 green. Also measured and left unchanged on bdd1ccd: webbrowser.open returning False exits 0 silently; webbrowser.open raising webbrowser.Error or OSError ends in a traceback before STAGE 3. PR #357. Linux not run locally; no real browser was opened."
+context_for_next_session:
+  - "EVERY_capture_demo_RUN_WITHOUT_no_open_IN_A_TEST_MUST_FAKE_webbrowser_open_tests_test_capture_demo_browser_open_has_the_fixture"
+  - "resolve_NOT_absolute_BECAUSE_A_BROWSER_COLLAPSES_DOTDOT_TEXTUALLY_AND_link_dotdot_out_THEN_NAMES_A_DIRECTORY_STAGE_1_NEVER_WROTE"
+  - "THE_TEST_COMPARES_THE_URL_TO_THE_WRITTEN_FILE_WITH_samefile_NOT_STRING_EQUALITY_macOS_tmp_is_a_symlink_to_private_tmp"
+  - "NOT_DONE_webbrowser_open_RETURNING_False_OR_RAISING_IS_OUTSIDE_355_AND_WAS_REPORTED_NOT_FILED"
+  - "NOT_VERIFIED_linux_locally_and_a_real_browser"
+followups: []
+---
