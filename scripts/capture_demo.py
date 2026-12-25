@@ -274,7 +274,13 @@ def _main(argv: list[str] | None) -> int:
     _print(_banner(2, "Inspect the report in a browser"))
     _print(f"[capture] opening: {out_html}")
     if not args.no_open:
-        webbrowser.open(out_html.as_uri())
+        # `Path.as_uri()` refuses a relative path with a ValueError, and the
+        # usage block's own `--output-dir docs/demo-artifacts` is relative: the
+        # run ended here in a traceback, the report written and STAGE 3 never
+        # reached (#355). `resolve()` rather than `absolute()` because a browser
+        # collapses `..` textually, which names a different file than the one
+        # STAGE 1 wrote whenever the segment before it is a symlink.
+        webbrowser.open(out_html.resolve().as_uri())
     _pause(args.pause_seconds)
 
     # STAGE 3 — prompt-snap diff with a tight threshold making it fail.
