@@ -3694,3 +3694,25 @@ context_for_next_session:
   - "NOT_VERIFIED: Linux locally"
 followups: []
 ---
+
+---
+session: 2026-12-25T09:03Z
+issue: 359
+branch: session/2026-12-25-0856-issue-359
+focus: render_regression_demo_BUILT_THE_PLAYWRIGHT_URL_AS_file_COLON_SLASH_SLASH_PLUS_THE_ABSOLUTE_PATH_SO_A_HASH_QUESTION_MARK_OR_PERCENT_41_IN_A_DIRECTORY_NAME_AND_link_dotdot_out_NAMED_ANOTHER_FILE_OR_NONE_NOW_THE_URL_IS_html_path_resolve_as_uri_AS_357_DID_FOR_capture_demo
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 14
+  suite: "2824 passed on py3.11.14 and py3.12.12 (macOS, fresh venvs from pip install -e .[dev], no Playwright installed), 14 of them new, run again on both after the commit; ruff check, ruff format --check, mypy clean"
+decisions_made: []
+measured: "origin/main f12d418 vs branch, macOS, playwright.sync_api replaced by a recorder, --out-html relative to a temp working directory. Before (py3.11.14), URL handed to page.goto: plain/demo.html names the report; C#/demo.html sent unencoded and names <tmp>/C; %41/demo.html names <tmp>/A/demo.html; q?x/demo.html names <tmp>/q; link/../out/demo.html names <tmp>/out/demo.html while the report is in real/out. 1 of 5 named the written report. After, on 3.11.14 and 3.12.12: C%23, %2541, q%3Fx and real/out/demo.html; 5 of 5 name the report and equal written.resolve().as_uri(). wkhtmltoimage branch with subprocess.run faked, unchanged: argv is wkhtmltoimage --quiet <path as typed> <png>, and the path names the report in 5 of 5 before and after; --out-html=-x/demo.html hands over an argument starting with a dash. Revert probe (script from origin/main, tests kept, pycache cleared, 3.11): 7 red, 7 green controls (plain path, five wkhtmltoimage cases, --no-screenshot). Neighbouring fix absolute().as_uri() built from unfixed code: 2 red (both symlink cases), 12 green. One real run by hand, not a test: Playwright 1.58.0 headless Chromium, py3.11.14, --out-html C#/demo.html with a sibling directory C present, printed a playwright screenshot line and the PNG shows the report. PR #360. Linux not run locally; wkhtmltoimage is not installed and was never launched."
+context_for_next_session:
+  - "EVERY_render_regression_demo_RUN_WITHOUT_no_screenshot_IN_A_TEST_MUST_FAKE_BOTH_TOOLS: tests/test_render_demo_screenshot_target.py has the playwright and wkhtmltoimage fixtures"
+  - "THE_PLAYWRIGHT_FAKE_IS_PUT_IN_sys.modules_FOR_playwright_AND_playwright.sync_api; the wkhtmltoimage fixture sets both entries to None so the import fails even where Playwright is installed"
+  - "A_URL_IS_JUDGED_BY_THE_FILE_A_BROWSER_WOULD_LOAD: urlsplit path, url2pathname, posixpath.normpath, then samefile against the written report (macOS tmp is a symlink)"
+  - "THE_wkhtmltoimage_BRANCH_WAS_LEFT_AS_IT_WAS: it passes a path, not a URL, and five tests pin that as controls"
+  - "NOT_DONE: a wkhtmltoimage path argument that starts with a dash (--out-html=-x/demo.html, and the same for --out-png) is passed as typed; reported, not filed"
+  - "NOT_VERIFIED: Linux locally, wkhtmltoimage itself, and the real-browser failure on main (the issue's own measurement, not repeated)"
+followups: []
+---
