@@ -408,7 +408,11 @@ under the supplied dir, merging the matches deduped. Extension matching
 is **case-insensitive**, so `notes.YAML` and `notes.Yml` are picked up
 too — before #144 they were silently skipped by `run`, `validate` and
 `stats` alike, with no diagnostic and a summary that counted only the
-files it had walked. The opinionated `*.snapshot.yaml` convention is
+files it had walked. A subdirectory that cannot be listed (permission
+denied) is not skipped either (#353): `validate` reports it as an
+`unreadable` finding naming the directory and exits 1, and `run` and
+`stats` name it in an `error:` line and exit 2 rather than report on the
+part of the tree they could read. The opinionated `*.snapshot.yaml` convention is
 preferred for fresh projects (clearly distinguishes snapshot files from
 other yaml in the repo), but the plain `.yml` / `.yaml` extensions also
 work — the committed `examples/snapshots/*.yml` files are picked up by

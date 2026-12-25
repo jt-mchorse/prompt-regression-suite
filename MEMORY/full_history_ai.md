@@ -3626,3 +3626,27 @@ context_for_next_session:
   - "NOT_VERIFIED_linux_locally_and_an_uncaught_exception_under_closed_stderr_was_not_measured"
 followups: []
 ---
+
+---
+session: 2026-12-25T08:34Z
+issue: 353
+branch: session/2026-12-25-0824-issue-353
+focus: A_SNAPSHOT_SUBDIRECTORY_THAT_CANNOT_BE_LISTED_WAS_LEFT_OUT_OF_THE_WALK_BECAUSE_pathlib_rglob_DROPS_THE_PermissionError_NOW_THE_WALK_LISTS_EACH_DIRECTORY_WITH_os_scandir_AND_KEEPS_THE_ERROR_validate_REPORTS_AN_unreadable_FINDING_EXIT_1_run_AND_stats_REFUSE_AT_EXIT_2
+phase: shipped
+delta:
+  files_changed: 6
+  tests_added: 17
+  suite: "2794 passed on py3.11.14, py3.12.12 (fresh venvs from pip install -e .[dev]) and py3.14.7 (repo venv with PYTHONPATH), macOS, no skips, 17 of them new, run again on 3.11 and 3.12 after the commit; ruff check, ruff format --check, mypy clean"
+decisions_made: []
+measured: "origin/main bdd1ccd vs branch, macOS, snaps/a.yml + snaps/team_b/b.yml then chmod 000 snaps/team_b. Before, on py3.11.14, 3.12.12 and 3.14.7 alike: validate 'ok: snaps files=1 valid=1 findings=0' exit 0; stats 'snapshots: 1 under snaps' exit 0. After, on 3.11.14 and 3.12.12: validate 'team_b [unreadable]' + 'fail: snaps files=1 valid=1 findings=1' exit 1; stats error naming snaps/team_b exit 2; run error naming team_b exit 2. Old-vs-new path list over a varied listable tree (nested dirs, symlinked dir, symlinked file, symlink to an ancestor, two-link ring, dangling link, uppercase extensions, hidden names, a directory named x.yml; absolute and relative roots): identical on all three interpreters. One-off randomized comparison against origin/main io.py, not committed: 300 trees, 1861 paths, 0 differences on each interpreter. Revert probe (io.py, validate.py, stats.py, cli.py from origin/main, tests kept, pycache cleared, 3.11): 11 red, 6 green controls. PR #356. Linux not run locally."
+context_for_next_session:
+  - "io.walk_snapshot_paths RETURNS (paths, unlistable) AND IS WHAT validate USES; io.iter_snapshot_paths KEEPS ITS SIGNATURE AND RAISES THE OSError OF THE FIRST UNLISTABLE DIRECTORY, WHICH run AND stats CATCH"
+  - "THE_WALK_NO_LONGER_CALLS_rglob: os.scandir per directory, descend on entry.is_dir(follow_symlinks=False), so a symlinked directory is a candidate and is not descended into, as before (#312 unchanged)"
+  - "tests/test_walk_unlistable_directory.py KEEPS THE OLD rglob WALK AS _rglob_reference AND COMPARES; a change to the walk that alters a listable tree goes red there"
+  - "A_DIRECTORY_GONE_BEFORE_IT_IS_LISTED (FileNotFoundError, NotADirectoryError) IS NOT REPORTED; every other OSError from listing is"
+  - "validate n_files STILL COUNTS SNAPSHOT FILES WALKED; the unreadable finding has path = the directory relative to the root, '.' for the root itself"
+  - "NO_DIFFERENCE_BETWEEN_3_11_3_12_AND_3_14_WAS_FOUND: all three dropped the directory silently before the fix"
+  - "NOT_VERIFIED: Linux locally, and the root-user skip path of the chmod tests"
+  - "docs/architecture.md NOT TOUCHED HERE (#354 owns it); it does not yet mention the unlistable-directory finding"
+followups: []
+---

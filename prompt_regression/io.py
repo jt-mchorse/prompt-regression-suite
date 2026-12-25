@@ -105,27 +105,96 @@ def iter_snapshot_paths(snapshots_dir: PathArg) -> list[Path]:
     ``SNAPSHOT_GLOBS`` stays the single definition. #135 consolidated it here
     after three modules had drifted, so the matching is done *against* it rather
     than by re-listing the extensions with case variants.
+
+    A directory under ``snapshots_dir`` that cannot be listed raises the
+    ``OSError`` from listing it, naming that directory (#353). See
+    :func:`walk_snapshot_paths`, which is the walk itself and returns such
+    directories instead of raising, for a caller that collects.
+    """
+    paths, unlistable = walk_snapshot_paths(snapshots_dir)
+    if unlistable:
+        raise unlistable[0][1]
+    return paths
+
+
+def walk_snapshot_paths(snapshots_dir: PathArg) -> tuple[list[Path], list[tuple[Path, OSError]]]:
+    """The walk behind :func:`iter_snapshot_paths`, in collecting mode (#353).
+
+    Returns ``(paths, unlistable)``. ``paths`` is what ``iter_snapshot_paths``
+    documents. ``unlistable`` is every directory the walk reached and could not
+    list, each with the ``OSError`` from listing it, sorted by path.
+
+    The walk used to be ``root.rglob("*")``, and ``pathlib``'s recursive glob
+    drops a ``PermissionError`` from scanning a directory. A subdirectory at
+    mode 000 was left out with no diagnostic, so ``validate``, ``stats`` and
+    ``run`` each reported the smaller set as the whole one and exited 0.
+    Measured on two valid files, ``a.yml`` and ``team_b/b.yml``, after
+    ``chmod 000 team_b``, on Python 3.11, 3.12 and 3.14::
+
+        validate   ok: snaps files=1 valid=1 findings=0   exit 0
+        stats      snapshots: 1 under snaps               exit 0
+
+    That is the summary "that counted only the files it had walked" described
+    under #144 above, reached through a directory instead of an extension.
+
+    The listing is done here with ``os.scandir`` so that the error is seen.
+    For a tree in which every directory can be listed the result is the same
+    list ``rglob("*")`` gave: every entry of every directory is a candidate,
+    a real directory is descended into, and a symbolic link to a directory is
+    a candidate but is not descended into (the standard library's policy,
+    which #312 discusses and this change leaves as it is).
+    ``tests/test_walk_unlistable_directory.py`` compares the two over a varied
+    tree.
+
+    A directory that is gone by the time it is listed (removed, or replaced by
+    a file, while the walk runs) is not reported: it has no snapshots to leave
+    out.
     """
     root = Path(snapshots_dir)
     seen: set[Path] = set()
     out: list[Path] = []
-    # One walk, matching each name case-insensitively against the patterns --
-    # rather than one `rglob` per pattern -- because `rglob` is where the
-    # case-sensitivity lives. The patterns are already lowercase, so lowering
-    # the candidate name is all that is needed.
-    for p in root.rglob("*"):
-        # Deliberately NOT filtered to `is_file()`. A *directory* whose name
-        # matches a snapshot glob is yielded, exactly as the old per-pattern
-        # `rglob` yielded it, so `validate` still reports it as an `unreadable`
-        # finding rather than aborting the walk (#133). Filtering it here would
-        # make it vanish silently -- the same class of defect this change
-        # exists to fix, reintroduced one line away.
-        name = p.name.lower()
-        if any(fnmatch.fnmatchcase(name, pattern) for pattern in SNAPSHOT_GLOBS) and p not in seen:
-            seen.add(p)
-            out.append(p)
+    unlistable: list[tuple[Path, OSError]] = []
+    pending = [root]
+    while pending:
+        directory = pending.pop()
+        try:
+            with os.scandir(directory) as it:
+                entries = list(it)
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError as e:
+            unlistable.append((directory, e))
+            continue
+        for entry in entries:
+            p = directory / entry.name
+            try:
+                descend = entry.is_dir(follow_symlinks=False)
+            except OSError:
+                descend = False
+            if descend:
+                pending.append(p)
+            # One walk, matching each name case-insensitively against the
+            # patterns -- rather than one glob per pattern -- because the glob
+            # is where the case-sensitivity lives (#144). The patterns are
+            # already lowercase, so lowering the candidate name is all that is
+            # needed.
+            #
+            # Deliberately NOT filtered to `is_file()`. A *directory* whose name
+            # matches a snapshot glob is yielded, exactly as the old per-pattern
+            # `rglob` yielded it, so `validate` still reports it as an
+            # `unreadable` finding rather than aborting the walk (#133).
+            # Filtering it here would make it vanish silently -- the same class
+            # of defect #144 exists to fix, reintroduced one line away.
+            name = entry.name.lower()
+            if (
+                any(fnmatch.fnmatchcase(name, pattern) for pattern in SNAPSHOT_GLOBS)
+                and p not in seen
+            ):
+                seen.add(p)
+                out.append(p)
     out.sort()
-    return out
+    unlistable.sort(key=lambda pair: pair[0])
+    return out, unlistable
 
 
 # Cap the target basename's contribution to the temp filename. The temp name is
