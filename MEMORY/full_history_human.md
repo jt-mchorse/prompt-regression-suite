@@ -3436,3 +3436,38 @@ Two things were measured and left alone because the issue does not cover
 them: when `webbrowser.open` returns `False` the script exits 0 without
 saying that nothing opened, and when it raises, the run ends in a traceback
 before STAGE 3. PR #357.
+
+## 2026-12-25 — Architecture doc statements checked against the tool (#354)
+
+`docs/architecture.md` made five statements the tool contradicts, and none
+of them was covered by the doc locks, because none is a path, a symbol or a
+synopsis line. It said there is deliberately no separate `skipped == total`
+rule; `prompt-snap run` has had one since #153, and an all-orphan candidates
+file under `--allow-unmatched-candidates` exits 2 with "the run checked
+nothing". It said tolerance is "bumped to `1.0`" for snapshots allowed to
+drift; `1.0` is the strictest setting, and the shipped kite paraphrase
+(cosine 0.8058) passes at the shipped `0.75` and fails at `1.0`. It and the
+README said the HTML report has inline SVG; `<svg` occurs zero times in a
+freshly rendered report and in the committed demo. It named a `check`
+subcommand, which is `run`. A comment in `scripts/render_regression_demo.py`
+said the demo's similarity stays high enough to pass a cosine-only check;
+the script prints cosine 0.218 against a 0.85 threshold.
+
+Each sentence now says what the tool does, and nothing in the package
+changed. The validator paragraph also gained the sentence left over from
+#356: an `unreadable` finding can name a subdirectory that could not be
+listed.
+
+`tests/test_architecture_doc.py` has ten new tests. They read the sentence
+out of the document and run the command it describes: the quoted exit code
+and message of the nothing-compared rule, the tolerance values given for a
+drifting and a strict snapshot (run through `diff` on the kite example, for
+the architecture doc and the README), the word SVG against a rendered
+report (both documents, ignoring the badge URLs), and the subcommand names
+in the `--threshold` sentence against the parser. With the two documents put
+back to main, 7 of the 10 fail and the 3 controls pass.
+
+The suite is 2804 passing on Python 3.11 and 3.12. Linux was not run
+locally. The D-010 entry in the decisions file still lists the
+`skipped == total` rule as a rejected alternative; it was left as written
+and the doc paragraph explains the reversal. PR #358.
