@@ -48,7 +48,10 @@ Finding codes (stable, JSON-routable):
                        deleted mid-walk). Its own code, not ``parse``:
                        nothing was parsed, and an operator routing on
                        the code needs to fix a filesystem problem, not
-                       a snapshot's contents.
+                       a snapshot's contents. Also a *directory* under
+                       the snapshots directory that could not be listed
+                       (#353): the finding names the directory, because
+                       the files under it were never seen.
 - ``empty``          — directory matched zero snapshot files.
 
 The code list above is not prose — it is derived-locked against
@@ -73,7 +76,13 @@ from typing import Any
 import yaml
 
 from .diff import canonical_slot_failures, describe_slot_failures
-from .io import SNAPSHOT_GLOBS, iter_snapshot_paths, load_snapshot, safe_load_yaml
+from .io import (
+    SNAPSHOT_GLOBS,
+    iter_snapshot_paths,
+    load_snapshot,
+    safe_load_yaml,
+    walk_snapshot_paths,
+)
 from .schema import SnapshotValidationError
 
 # Historical private alias; `io.SNAPSHOT_GLOBS` is the single definition
@@ -322,7 +331,10 @@ def validate_snapshots(directory: str | Path) -> ValidationReport:
     if not snapshots_dir.exists() or not snapshots_dir.is_dir():
         raise FileNotFoundError(snapshots_dir)
 
-    paths = _iter_snapshot_paths(snapshots_dir)
+    # The collecting form of the walk (#353): a directory that cannot be listed
+    # comes back beside the paths instead of being dropped, and is reported
+    # below so the files under it are not silently missing from the totals.
+    paths, unlistable = walk_snapshot_paths(snapshots_dir)
     findings: list[ValidationFinding] = []
     # Seeded with every file's relative path, because `run` accepts those as
     # candidate keys too and an id that shadows one is the same collision (#171).
@@ -429,6 +441,22 @@ def validate_snapshots(directory: str | Path) -> ValidationReport:
             # fails every run of its own canonical.
             continue
         n_valid += 1
+
+    for unlisted, error in unlistable:
+        # A per-directory I/O error is a finding, not an abort, for the same
+        # reason a per-file one is (#133): every other file in the pass is
+        # still reported. `n_files` stays a count of snapshot files walked; this
+        # finding is what says the count is incomplete (#353).
+        findings.append(
+            ValidationFinding(
+                path=unlisted.relative_to(snapshots_dir).as_posix(),
+                reason=(
+                    f"unreadable: directory could not be listed ({error}); any "
+                    "snapshot files under it were not validated"
+                ),
+                code="unreadable",
+            )
+        )
 
     if not paths:
         findings.append(

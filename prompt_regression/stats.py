@@ -140,7 +140,8 @@ def collect_stats(directory: str | Path) -> StatsReport:
     """Walk ``directory`` and return aggregate stats over its snapshots.
 
     Raises :class:`StatsError` if the directory is missing, not a
-    directory, empty of matching files, or contains a snapshot that
+    directory, empty of matching files, contains a subdirectory that
+    cannot be listed (#353), or contains a snapshot that
     fails to load (malformed YAML / schema-invalid / unreadable). A load
     failure names the offending file and points at ``prompt-snap
     validate`` — the same clean, exit-2 translation ``prompt-snap run``
@@ -150,7 +151,19 @@ def collect_stats(directory: str | Path) -> StatsReport:
     path = Path(directory)
     if not path.exists() or not path.is_dir():
         raise StatsError(f"snapshots directory not found: {path}")
-    snapshot_paths = _iter_snapshot_paths(path)
+    try:
+        snapshot_paths = _iter_snapshot_paths(path)
+    except OSError as e:
+        # A directory under `path` that cannot be listed (#353). Its snapshots
+        # would be missing from every count below with nothing to notice the
+        # gap against, so the report is refused instead of being computed over
+        # the part of the tree that could be read.
+        raise StatsError(
+            f"could not list a directory under {path}: {e}\n"
+            "its snapshot files would be left out of the stats.\n"
+            f"hint: run 'prompt-snap validate {path}' to list every "
+            "unreadable directory and malformed snapshot in one pass."
+        ) from e
     if not snapshot_paths:
         patterns = ", ".join(_STATS_SNAPSHOT_GLOBS)
         raise StatsError(f"no snapshot files under {path} (patterns considered: {patterns})")

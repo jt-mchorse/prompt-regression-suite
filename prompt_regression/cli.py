@@ -381,7 +381,20 @@ def _run_command(args: argparse.Namespace) -> int:
     if not snapshots_dir.is_dir():
         _eprint(f"error: snapshots dir not found: {snapshots_dir}")
         return 2
-    snapshot_paths = _iter_snapshot_paths(snapshots_dir)
+    try:
+        snapshot_paths = _iter_snapshot_paths(snapshots_dir)
+    except OSError as e:
+        # A directory under the snapshots dir that cannot be listed (#353). The
+        # walk used to leave it out, and the summary's `total=` counts only what
+        # was walked, so a run over part of the tree looked like a run over all
+        # of it. Refused at exit 2, like a snapshot that cannot be loaded.
+        _eprint(
+            f"error: could not list a directory under {snapshots_dir}: {e}\n"
+            "its snapshot files would be left out of the run.\n"
+            f"hint: run 'prompt-snap validate {snapshots_dir}' to list every "
+            "unreadable directory and malformed snapshot in one pass."
+        )
+        return 2
     if not snapshot_paths:
         patterns = ", ".join(_SNAPSHOT_GLOBS)
         _eprint(f"error: no snapshot files under {snapshots_dir} (patterns considered: {patterns})")
