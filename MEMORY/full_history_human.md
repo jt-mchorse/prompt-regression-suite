@@ -3350,3 +3350,49 @@ stdout, the `--out` file and the exit code with the same command under
 main, 34 of the new tests fail and 12 controls pass. A version that only
 made `_eprint` skip a missing stderr was built and run: 16 tests fail.
 Linux was not run locally. PR #352.
+
+## 2026-12-25 — A snapshot subdirectory that cannot be listed is reported (#353)
+
+A subdirectory of the snapshots directory that could not be listed was left
+out of the walk with no diagnostic. With two valid files, `snaps/a.yml` and
+`snaps/team_b/b.yml`, and `team_b` at mode 000, `prompt-snap validate snaps`
+printed `ok: snaps files=1 valid=1 findings=0` and exited 0, and `stats`
+printed `snapshots: 1 under snaps`. That was the same on Python 3.11, 3.12
+and 3.14. With the *file* at mode 000 instead, `validate` had reported an
+`unreadable` finding since #133, so only the directory case was silent.
+
+The cause was one call. `iter_snapshot_paths` in `prompt_regression/io.py`
+walked with `root.rglob("*")`, and pathlib's recursive glob drops the
+`PermissionError` from scanning a directory. The walk now lists each
+directory itself with `os.scandir` and keeps the error. There are two
+functions: `walk_snapshot_paths` returns the paths together with the
+directories it could not list, and `iter_snapshot_paths` keeps its old
+signature and raises the error for the first such directory.
+
+Each of the three commands that share the walk now says something.
+`validate` adds an `unreadable` finding whose path is the directory, still
+validates every other file, and exits 1. `run` and `stats` print an
+`error:` line naming the directory and exit 2, the way both already do for
+a snapshot they cannot load, so neither reports on part of the tree as if
+it were all of it. A directory that has been removed by the time it is
+listed is not reported.
+
+A tree in which every directory can be listed has to walk exactly as it did
+before, including the case-insensitive extension match (#144), a directory
+named like a snapshot (#133), the sort order, and the way a symlinked
+directory is listed but not descended into (#312, which is still waiting
+on a decision). The old `rglob` walk is kept in the new test file as a
+reference and compared with the new one over a tree that has nested
+directories, uppercase extensions, hidden names, a directory named `x.yml`,
+a symlinked file, a symlinked directory, a symlink to an ancestor, two
+symlinks pointing at each other and a dangling symlink. The lists are
+identical on all three interpreters. A one-off randomized comparison
+against the `io.py` on main, 300 trees and 1861 paths, also found no
+difference on any of them.
+
+The suite is 2794 passing on Python 3.11, 3.12 and 3.14, 17 of them new.
+The tests that need an unlistable directory make one with `chmod`, restore
+the mode afterwards, and skip when the process can still list it. With the
+four source files put back to main, 11 of the new tests fail and the 6
+controls pass. Linux was not run locally, and `docs/architecture.md` was
+left to #354. PR #356.
