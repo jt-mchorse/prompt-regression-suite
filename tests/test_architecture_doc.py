@@ -487,3 +487,219 @@ def test_cli_synopsis_quotes_the_real_update_refusal(
     assert main(["update", "--snapshot", str(snap), "--canonical", "x"]) == 2
     assert quoted in capsys.readouterr().err
     assert snap.read_bytes() == before
+
+
+# ---------------------------------------------------------------------------
+# Statements checked by running the tool (#354).
+#
+# Three sentences in this doc contradicted the CLI and nothing above noticed,
+# because none of them is a path, a symbol or a synopsis line: "there is
+# deliberately no separate `skipped == total` rule" (there has been one since
+# #153), tolerance "bumped to `1.0` for snapshots intentionally allowed to
+# drift" (1.0 is the strictest setting), and "inline SVG" (the report has
+# none). Each lock below reads the sentence out of the doc, runs the command it
+# describes, and compares the two.
+
+README = REPO_ROOT / "README.md"
+EXAMPLES = REPO_ROOT / "examples"
+KITE = EXAMPLES / "snapshots" / "creative_kite_v1.yml"
+
+_NOTHING_COMPARED = re.compile(r'every snapshot was skipped exits (\d+) with "([^"]+)"')
+_DENIES_THE_RULE = re.compile(r"\bno\W+separate\W+skipped == total\W+rule")
+_DRIFT_VALUE = re.compile(r"`([0-9.]+)`[^`.]*?for snapshots intentionally allowed to drift")
+_STRICT_VALUE = re.compile(r"`([0-9.]+)` for (?:stricter cases|the ones you want strict)")
+_THRESHOLD_SUBCOMMANDS = re.compile(r"`--threshold` is `type=float` on both `(\w+)` and `(\w+)`")
+_URL = re.compile(r"https?://\S+")
+
+
+def _flat(text: str) -> str:
+    """Collapse whitespace so a sentence can be matched across line wraps."""
+    return " ".join(text.split())
+
+
+def _run_all_orphans(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], *flags: str
+) -> tuple[int, str]:
+    from prompt_regression.cli import main
+
+    orphans = tmp_path / "orphans.jsonl"
+    orphans.write_text('{"snapshot": "nope.yml", "candidate": "x"}\n', encoding="utf-8")
+    argv = ["run", "--snapshots", str(EXAMPLES / "snapshots"), "--candidates", str(orphans)]
+    code = main([*argv, *flags])
+    return code, capsys.readouterr().err
+
+
+def test_doc_states_the_nothing_compared_rule_the_cli_enforces(
+    doc_text: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The doc quotes the exit code and message of the `skipped == total` rule
+    (#153), and the run it describes produces both. The orphan rule is switched
+    off with the flag so this rule is the only one that can answer."""
+    flat = _flat(doc_text)
+    match = _NOTHING_COMPARED.search(flat)
+    assert match is not None, (
+        "expected docs/architecture.md to state what `prompt-snap run` does when "
+        'every snapshot was skipped: `every snapshot was skipped exits N with "..."`'
+    )
+    code, err = _run_all_orphans(tmp_path, capsys, "--allow-unmatched-candidates")
+    assert code == int(match.group(1))
+    assert match.group(2) in err
+    assert "skipped=2" in match.group(2)
+
+
+def test_doc_does_not_deny_a_rule_the_cli_enforces(
+    doc_text: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ "There is deliberately no separate `skipped == total` rule" may only come
+    back if the rule goes away."""
+    code, err = _run_all_orphans(tmp_path, capsys, "--allow-unmatched-candidates")
+    rule_fires = code == 2 and "the run checked nothing" in err
+    denied = _DENIES_THE_RULE.search(_flat(doc_text).replace("*", "")) is not None
+    assert not (rule_fires and denied), (
+        "docs/architecture.md says there is no separate `skipped == total` rule, "
+        f"but an all-orphan run under --allow-unmatched-candidates exits {code}: {err!r}"
+    )
+
+
+def test_nothing_compared_rule_controls(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Controls for the two neighbours the doc paragraph names: without the flag
+    the orphan rule answers first, and a partial candidates file stays green."""
+    from prompt_regression.cli import main
+
+    code, err = _run_all_orphans(tmp_path, capsys)
+    assert code == 2
+    assert "matched no snapshot" in err
+    assert "the run checked nothing" not in err
+
+    rows = (EXAMPLES / "candidates.jsonl").read_text(encoding="utf-8").splitlines()
+    partial = tmp_path / "partial.jsonl"
+    partial.write_text(next(r for r in rows if KITE.name in r) + "\n", encoding="utf-8")
+    argv = ["run", "--snapshots", str(EXAMPLES / "snapshots"), "--candidates", str(partial)]
+    assert main(argv) == 0
+    assert "skipped=1" in capsys.readouterr().out
+
+
+def _kite_paraphrase() -> str:
+    import json
+
+    for line in (EXAMPLES / "candidates.jsonl").read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        if row.get("snapshot") == KITE.name:
+            return str(row["candidate"])
+    raise AssertionError(f"no candidate row for {KITE.name} in examples/candidates.jsonl")
+
+
+def _kite_exit_at(tolerance: str, tmp_path: Path) -> int:
+    """Exit code of `prompt-snap diff` for the shipped kite paraphrase against the
+    shipped kite snapshot with only its `tolerance` changed (0 pass, 1 fail)."""
+    from prompt_regression.cli import main
+
+    text = KITE.read_text(encoding="utf-8")
+    assert len(re.findall(r"(?m)^tolerance: .*$", text)) == 1
+    snap = tmp_path / f"kite_{tolerance}.yml"
+    snap.write_text(re.sub(r"(?m)^tolerance: .*$", f"tolerance: {tolerance}", text), "utf-8")
+    return main(["diff", "--snapshot", str(snap), "--candidate", _kite_paraphrase()])
+
+
+@pytest.mark.parametrize("path", [DOC, README], ids=["architecture", "readme"])
+def test_tolerance_direction_matches_the_cli(
+    path: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The value a doc gives for a snapshot "intentionally allowed to drift" must
+    let the shipped kite paraphrase pass, and the value it gives for a strict one
+    must fail it. The doc had the two the wrong way round."""
+    from prompt_regression.diff import DEFAULT_THRESHOLD
+
+    flat = _flat(path.read_text(encoding="utf-8"))
+    drift = _DRIFT_VALUE.search(flat)
+    strict = _STRICT_VALUE.search(flat)
+    assert drift is not None, f"{path.name}: expected a tolerance value for drifting snapshots"
+    assert _kite_exit_at(drift.group(1), tmp_path) == 0, (
+        f"{path.name} gives tolerance {drift.group(1)} for a snapshot allowed to drift, "
+        "and the shipped kite paraphrase fails at it"
+    )
+    assert strict is not None, f"{path.name}: expected a tolerance value for strict snapshots"
+    assert float(drift.group(1)) < DEFAULT_THRESHOLD < float(strict.group(1))
+    assert _kite_exit_at(strict.group(1), tmp_path) == 1, (
+        f"{path.name} gives tolerance {strict.group(1)} for a strict snapshot, "
+        "and the shipped kite paraphrase passes at it"
+    )
+    capsys.readouterr()
+
+
+def test_tolerance_direction_control_on_the_shipped_snapshot(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Control: the arm above is about the direction, not the fixture. The same
+    paraphrase passes at the shipped tolerance and fails at 1.0."""
+    shipped = re.search(r"(?m)^tolerance: (.*)$", KITE.read_text(encoding="utf-8"))
+    assert shipped is not None
+    assert _kite_exit_at(shipped.group(1), tmp_path) == 0
+    assert _kite_exit_at("1.0", tmp_path) == 1
+    capsys.readouterr()
+
+
+def _rendered_reports(tmp_path: Path) -> dict[str, str]:
+    """A report rendered now by `run --format html` on the shipped examples, and
+    the committed demo report."""
+    from prompt_regression.cli import main
+
+    out = tmp_path / "report.html"
+    argv = ["run", "--snapshots", str(EXAMPLES / "snapshots")]
+    argv += ["--candidates", str(EXAMPLES / "candidates.jsonl")]
+    assert main([*argv, "--format", "html", "--out", str(out)]) == 1
+    return {
+        "run --format html": out.read_text(encoding="utf-8"),
+        "docs/regression_demo.html": (REPO_ROOT / "docs" / "regression_demo.html").read_text(
+            encoding="utf-8"
+        ),
+    }
+
+
+@pytest.mark.parametrize("path", [DOC, README], ids=["architecture", "readme"])
+def test_docs_claim_svg_only_if_the_report_contains_it(
+    path: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A doc that says SVG (outside a URL, so not the README's badge images) is
+    describing the report, so a rendered report must contain an `<svg` element."""
+    reports = _rendered_reports(tmp_path)
+    capsys.readouterr()
+    prose = _URL.sub("", path.read_text(encoding="utf-8")).lower()
+    without = sorted(name for name, html in reports.items() if "<svg" not in html.lower())
+    assert "svg" not in prose or not without, (
+        f"{path.name} mentions SVG, and these reports contain no <svg element: {without}"
+    )
+
+
+def test_report_is_one_inline_stylesheet_and_nothing_fetched(
+    doc_text: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """What the Layer 3 sentence says instead: one inline stylesheet, no images,
+    no CDN, no JS."""
+    assert "one inline stylesheet, no images, no CDN, no JS" in _flat(doc_text)
+    for name, html in _rendered_reports(tmp_path).items():
+        lowered = html.lower()
+        assert lowered.count("<style") == 1, name
+        for absent in ("<img", "<script", "<link", "http://", "https://"):
+            assert absent not in lowered, f"{name} contains {absent!r}"
+    capsys.readouterr()
+
+
+def test_threshold_sentence_names_real_subcommands(doc_text: str) -> None:
+    """The D-013 paragraph said `--threshold` is `type=float` on `check`; there
+    is no `check` subcommand (#354)."""
+    import argparse
+
+    from prompt_regression.cli import build_parser
+
+    match = _THRESHOLD_SUBCOMMANDS.search(_flat(doc_text))
+    assert match is not None, "expected the `--threshold` is `type=float` sentence"
+    subparsers = next(
+        a for a in build_parser()._actions if isinstance(a, argparse._SubParsersAction)
+    )
+    for name in match.groups():
+        assert name in subparsers.choices, f"docs/architecture.md names a `{name}` subcommand"
+        threshold = [
+            a for a in subparsers.choices[name]._actions if "--threshold" in a.option_strings
+        ]
+        assert [a.type for a in threshold] == [float], name

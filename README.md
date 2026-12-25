@@ -24,7 +24,7 @@ to today's surface:
   `ResponseShape` / `CanonicalResponse`, round-trip identity guaranteed.
 - **Semantic similarity diff** (#2) — embedding-similarity + structured
   slot-shape diff with a configurable per-snapshot tolerance.
-- **HTML report** (#3) — single-file HTML with inline SVG so the
+- **HTML report** (#3) — single-file HTML with inline CSS so the
   report ships as one artifact and renders without a CDN.
 - **Caught regression** (#4) — `docs/regression_demo.html` is a real
   before/after pair demonstrating a synthetic-but-realistic drift
